@@ -31,7 +31,7 @@
     "COST_INVALID": "Enter a valid cost.",
     "CATEGORY_INVALID": "That category no longer exists.",
     "ATTRIBUTES_INVALID": "Attributes need a name (up to 20 characters) and a value (up to 40); at most 10.",
-    "SKU_INVALID": "A SKU uses letters, digits or '-', up to 16 characters.",
+    "SKU_INVALID": "A SKU uses letters, digits, spaces or '-', up to 16 characters.",
     "SKU_TAKEN": "Another product already has this SKU.",
     "BARCODE_INVALID": "A barcode is 4–32 characters with no spaces.",
     "BARCODE_CHECK_DIGIT": "This 13-digit barcode's last digit is wrong. Scan it again.",

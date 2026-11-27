@@ -78,6 +78,7 @@
     "clearSelectedStock": "තෝරාගත් භාණ්ඩ වල ස්ටොක් හිස් කරන්න ({{count}})",
     "deleteWithStockConfirm": "{{name}} මකන්නද? මෙම භාණ්ඩය සතුව තොග {{count}} ක් ඇති අතර ඒවා ස්ටොක් වලින් ඉවත් වනු ඇත.",
     "deleteDone": "{{name}} මකා දමන ලදී.",
+    "barcodeRequired": "බාර්කෝඩ් එකක් ඇතුළත් කරන්න හෝ සාදන්න.",
     "ownerPinTitle": "හිමිකරුගේ PIN අංකය අවශ්‍යයි",
     "ownerPinPrompt": "මෙම ක්‍රියාව සිදු කිරීමට කරුණාකර හිමිකරුගේ PIN අංකය ඇතුළත් කරන්න",
     "invalidOwnerPin": "වැරදි PIN අංකයකි. කරුණාකර නැවත උත්සාහ කරන්න."

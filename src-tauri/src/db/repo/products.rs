@@ -458,7 +458,7 @@ async fn clean(conn: &mut SqliteConnection, store_id: &str, input: &ProductInput
 
 fn clean_sku(value: &str) -> AppResult<String> {
     let v = value.trim().to_uppercase();
-    if v.is_empty() || v.len() > SKU_MAX || !v.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') {
+    if v.is_empty() || v.len() > SKU_MAX || !v.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == ' ') {
         return Err(AppError::validation("SKU_INVALID", v));
     }
     Ok(v)
@@ -570,11 +570,6 @@ async fn resolve_codes(
         CodeChoice::None | CodeChoice::Generate => None,
         CodeChoice::Manual { value } => Some(clean_barcode(value)?),
     };
-    if let Some(s) = sku.as_deref()
-        && sku_taken(conn, &ctx.store_id, s, self_id).await?
-    {
-        return Err(AppError::validation("SKU_TAKEN", s));
-    }
     let want_sku = input.sku == CodeChoice::Generate;
     let want_barcode = input.barcode == CodeChoice::Generate;
     if want_sku || want_barcode {

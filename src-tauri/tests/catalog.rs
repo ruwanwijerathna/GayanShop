@@ -126,8 +126,7 @@ async fn invalid_input_is_rejected_with_specific_codes() {
         (input("Soap", -1), "PRICE_INVALID"),
         (ProductInput { min_price: Some(200), ..input("Soap", 100) }, "MIN_PRICE_INVALID"),
         (ProductInput { default_cost: Some(-5), ..input("Soap", 100) }, "COST_INVALID"),
-        (ProductInput { sku: manual("BB-10"), ..input("Soap", 100) }, "SKU_TAKEN"),
-        (ProductInput { sku: manual("a b"), ..input("Soap", 100) }, "SKU_INVALID"),
+        (ProductInput { sku: manual("a@b"), ..input("Soap", 100) }, "SKU_INVALID"),
         (ProductInput { barcode: manual("4792024015108"), ..input("Soap", 100) }, "BARCODE_CHECK_DIGIT"),
         (ProductInput { barcode: manual("12"), ..input("Soap", 100) }, "BARCODE_INVALID"),
         (ProductInput { category_id: Some("nope".into()), ..input("Soap", 100) }, "CATEGORY_INVALID"),
@@ -143,7 +142,18 @@ async fn invalid_input_is_rejected_with_specific_codes() {
     assert_eq!(scalar_i64(t.pool(), "SELECT COUNT(*) FROM products").await, 1, "nothing partial was written");
     assert_eq!(scalar_i64(t.pool(), "SELECT COUNT(*) FROM audit_logs").await, 1);
 
-    // Variants may share a manufacturer barcode: active and inactive products alike (SKUs stay unique).
+    // Variants may share a manufacturer barcode or SKU (including spaces in SKU).
+    let mut same_sku = ProductInput { sku: manual("bb 10"), ..input("Blue Bucket Red", 47_000) };
+    same_sku.barcode = manual("4792024015110");
+    let same_sku_saved = products::create(&t.db, &ctx(), &owner(), &same_sku, true).await.unwrap();
+    assert_eq!(same_sku_saved.sku.as_deref(), Some("BB 10"));
+
+    let mut dup_sku = ProductInput { sku: manual("bb 10"), ..input("Blue Bucket Green", 47_000) };
+    dup_sku.barcode = manual("4792024015127");
+    let dup_sku_saved = products::create(&t.db, &ctx(), &owner(), &dup_sku, true).await.unwrap();
+    assert_eq!(dup_sku_saved.sku.as_deref(), Some("BB 10"));
+    assert_eq!(products::lookup_code_matches(t.pool(), "s", "BB 10").await.unwrap().len(), 2);
+
     let twin = ProductInput { barcode: manual("4792024015103"), ..input("Blue Bucket Lime", 46_000) };
     let twin = products::create(&t.db, &ctx(), &owner(), &twin, true).await.unwrap();
     assert_eq!(twin.barcode.as_deref(), Some("4792024015103"));

@@ -283,6 +283,7 @@ describe("ProductsScreen", () => {
     vi.mocked(commands.createProduct).mockImplementation(() => ok(product({ id: "new3", name: "Apple" })));
     renderAs(MANAGER);
     const dialog = await openAddForm();
+    fireEvent.change(within(dialog).getByLabelText(/^Barcode/), { target: { value: "21000099" } });
     fireEvent.change(within(dialog).getByLabelText("Product Name"), { target: { value: "Apple" } });
     fireEvent.change(within(dialog).getByLabelText("Selling price (Rs)"), { target: { value: "50" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
@@ -297,6 +298,7 @@ describe("ProductsScreen", () => {
   it("clears all input fields with the Clear button or Alt+C", async () => {
     renderAs(MANAGER);
     const dialog = await openAddForm();
+    fireEvent.change(within(dialog).getByLabelText(/^Barcode/), { target: { value: "21000099" } });
     fireEvent.change(within(dialog).getByLabelText("Product Name"), { target: { value: "Apple" } });
     fireEvent.change(within(dialog).getByLabelText("Selling price (Rs)"), { target: { value: "50" } });
     expect(within(dialog).getByLabelText("Product Name")).toHaveValue("Apple");
@@ -391,6 +393,7 @@ describe("ProductsScreen", () => {
       expect(commands.createCategory).toHaveBeenCalledWith({ name: "Shoes", parent_id: null }),
     );
     await waitFor(() => expect(box).toHaveValue("Shoes"));
+    fireEvent.change(within(dialog).getByLabelText(/^Barcode/), { target: { value: "21000099" } });
     fireEvent.change(within(dialog).getByLabelText("Product Name"), { target: { value: "Boot" } });
     fireEvent.change(within(dialog).getByLabelText("Selling price (Rs)"), { target: { value: "900" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
@@ -409,6 +412,7 @@ describe("ProductsScreen", () => {
     expect(screen.queryByRole("option", { name: /^Create/ })).not.toBeInTheDocument();
     fireEvent.keyDown(box, { key: "Enter" });
     expect(box).toHaveValue("Home › Kitchen");
+    fireEvent.change(within(dialog).getByLabelText(/^Barcode/), { target: { value: "21000099" } });
     fireEvent.change(within(dialog).getByLabelText("Product Name"), { target: { value: "Pan" } });
     fireEvent.change(within(dialog).getByLabelText("Selling price (Rs)"), { target: { value: "100" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
@@ -416,12 +420,17 @@ describe("ProductsScreen", () => {
     expect(commands.createCategory).not.toHaveBeenCalled();
   });
 
-  it("creates a product with no SKU or barcode when left blank (None state)", async () => {
+  it("requires a barcode when left blank and allows saving without a SKU", async () => {
     vi.mocked(commands.createProduct).mockImplementation(() => ok(product({ id: "new2", name: "Apple" })));
     renderAs(MANAGER);
     const dialog = await openAddForm();
     fireEvent.change(within(dialog).getByLabelText("Product Name"), { target: { value: "Apple" } });
     fireEvent.change(within(dialog).getByLabelText("Selling price (Rs)"), { target: { value: "50" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+    expect(await within(dialog).findByText("Enter or generate a barcode.")).toBeInTheDocument();
+    expect(commands.createProduct).not.toHaveBeenCalled();
+
+    fireEvent.change(within(dialog).getByLabelText(/^Barcode/), { target: { value: "21000099" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
     await waitFor(() =>
       expect(within(dialog).queryByRole("button", { name: "Saving…" })).not.toBeInTheDocument(),
@@ -430,7 +439,7 @@ describe("ProductsScreen", () => {
       expect.objectContaining({
         name: "Apple",
         sku: { mode: "none" },
-        barcode: { mode: "none" },
+        barcode: { mode: "manual", value: "21000099" },
       }),
     );
   });
@@ -442,6 +451,7 @@ describe("ProductsScreen", () => {
     vi.mocked(commands.adjustStock).mockImplementation(() => ok({} as never));
     renderAs(MANAGER);
     const dialog = await openAddForm();
+    fireEvent.change(within(dialog).getByLabelText(/^Barcode/), { target: { value: "21000099" } });
     fireEvent.change(within(dialog).getByLabelText("Product Name"), { target: { value: "Sunlight Soap" } });
     fireEvent.change(within(dialog).getByLabelText("Selling price (Rs)"), { target: { value: "150" } });
     fireEvent.change(within(dialog).getByLabelText("Quantity"), { target: { value: "50" } });
@@ -481,6 +491,7 @@ describe("ProductsScreen", () => {
     renderAs(MANAGER);
     const dialog = await openAddForm();
     await waitFor(() => expect(commands.labelPrinterProfile).toHaveBeenCalled());
+    fireEvent.change(within(dialog).getByLabelText(/^Barcode/), { target: { value: "21000099" } });
     fireEvent.change(within(dialog).getByLabelText("Product Name"), { target: { value: "Sunlight Soap" } });
     fireEvent.change(within(dialog).getByLabelText("Selling price (Rs)"), { target: { value: "150" } });
     fireEvent.change(within(dialog).getByLabelText("Quantity"), { target: { value: "12" } });
@@ -528,6 +539,7 @@ describe("ProductsScreen", () => {
   it("keeps the dialog open with the field error for a bad amount, without calling Rust", async () => {
     renderAs(MANAGER);
     const dialog = await openAddForm();
+    fireEvent.change(within(dialog).getByLabelText(/^Barcode/), { target: { value: "21000099" } });
     fireEvent.change(within(dialog).getByLabelText("Selling price (Rs)"), { target: { value: "12.345" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
     expect(await within(dialog).findByText("Enter an amount such as 450 or 450.50.")).toBeInTheDocument();

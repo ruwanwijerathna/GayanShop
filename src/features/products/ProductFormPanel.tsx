@@ -82,12 +82,14 @@ export function ProductFormPanel({ product, categories, onDone, onSaved }: Produ
   }, [product]);
   const [moneyError, setMoneyError] = useState<MoneyField | null>(null);
   const [quantityError, setQuantityError] = useState(false);
+  const [barcodeError, setBarcodeError] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   const clearAll = () => {
     setForm({ ...emptyForm(), isActive: true });
     setMoneyError(null);
     setQuantityError(false);
+    setBarcodeError(false);
     barcodeInput.current?.focus();
   };
 
@@ -132,9 +134,18 @@ export function ProductFormPanel({ product, categories, onDone, onSaved }: Produ
     const next = which === "sku" ? nextSku(digit, list, form.sku) : nextBarcode(digit, list, form.barcode);
     set(which, next);
     set(which === "sku" ? "skuMode" : "barcodeMode", "manual");
+    if (which === "barcode") setBarcodeError(false);
   };
 
   const submit = async () => {
+    if (form.barcodeMode !== "generate" && form.barcode.trim() === "") {
+      setBarcodeError(true);
+      barcodeInput.current?.focus();
+      playCue("error");
+      return;
+    }
+    setBarcodeError(false);
+
     const qtyText = product ? "" : form.quantity.trim();
     if (qtyText !== "" && !/^\d{1,7}$/.test(qtyText)) {
       setQuantityError(true);
@@ -200,10 +211,13 @@ export function ProductFormPanel({ product, categories, onDone, onSaved }: Produ
             maxLength={which === "sku" ? 16 : 32}
             autoComplete="off"
             placeholder={which === "sku" ? t("form.skuPlaceholder") : t("form.barcodePlaceholder")}
+            aria-invalid={which === "barcode" && barcodeError}
+            aria-describedby={which === "barcode" && barcodeError ? "product-barcode-error" : undefined}
             onChange={(e) => {
               const val = e.target.value;
               set(which, val);
               set(modeKey, val.trim() === "" ? "none" : "manual");
+              if (which === "barcode") setBarcodeError(false);
             }}
           />
           <WithTooltip label={generateLabel}>
@@ -219,6 +233,11 @@ export function ProductFormPanel({ product, categories, onDone, onSaved }: Produ
             </Button>
           </WithTooltip>
         </div>
+        {which === "barcode" && barcodeError && (
+          <p id="product-barcode-error" className="text-sm text-destructive">
+            {t("form.barcodeRequired")}
+          </p>
+        )}
       </Field>
     );
   };

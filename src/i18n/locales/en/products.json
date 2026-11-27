@@ -78,6 +78,7 @@
     "clearSelectedStock": "Clear stock ({{count}})",
     "deleteWithStockConfirm": "Delete {{name}}? This item currently has {{count}} unit(s) in stock which will be written off.",
     "deleteDone": "Deleted {{name}}.",
+    "barcodeRequired": "Enter or generate a barcode.",
     "ownerPinTitle": "Owner PIN Required",
     "ownerPinPrompt": "Enter Owner PIN to authorize this action",
     "invalidOwnerPin": "Invalid Owner PIN. Please try again."
