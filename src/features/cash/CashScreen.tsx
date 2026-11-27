@@ -277,7 +277,7 @@ function CloseForm({
   const { t, i18n } = useTranslation(["cash", "common"]);
   const close = useCloseCashSession();
   const [counted, setCounted] = useState("");
-  const [byTotal, setByTotal] = useState(false);
+  const [byTotal, setByTotal] = useState(true);
   const [counts, setCounts] = useState<Record<number, string>>({});
   const [note, setNote] = useState("");
   const [confirming, setConfirming] = useState(false);

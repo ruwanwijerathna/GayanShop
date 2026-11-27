@@ -217,6 +217,7 @@ describe("CashScreen", () => {
     await waitFor(() => expect(commands.cashSessionReport).toHaveBeenCalled());
     fireEvent.click(await screen.findByRole("button", { name: "Close session" }));
     const form = screen.getByRole("form", { name: "Count the drawer and close" });
+    fireEvent.click(within(form).getByRole("button", { name: "Count notes and coins" }));
     fireEvent.change(within(form).getByLabelText("Rs 5,000.00"), { target: { value: "1" } });
     fireEvent.change(within(form).getByLabelText("Rs 100.00"), { target: { value: "8" } });
     expect(within(form).getByText("Rs 5,800.00")).toBeInTheDocument();
@@ -259,7 +260,6 @@ describe("CashScreen", () => {
     renderAs();
     fireEvent.click(await screen.findByRole("button", { name: "Close session" }));
     const form = screen.getByRole("form", { name: "Count the drawer and close" });
-    fireEvent.click(within(form).getByRole("button", { name: "Enter a total instead" }));
     fireEvent.change(within(form).getByLabelText("Counted cash (Rs)"), { target: { value: "5,925" } });
     expect(await within(form).findByText("Exact. Nothing missing.")).toBeInTheDocument();
     fireEvent.click(within(form).getByRole("button", { name: "Close and print Z-report" }));
@@ -279,6 +279,7 @@ describe("CashScreen", () => {
     renderAs([...CASHIER, "REPRINT_RECEIPT"]);
     fireEvent.click(await screen.findByRole("button", { name: "Close session" }));
     const form = screen.getByRole("form", { name: "Count the drawer and close" });
+    fireEvent.click(within(form).getByRole("button", { name: "Count notes and coins" }));
     fireEvent.change(within(form).getByLabelText("Rs 5,000.00"), { target: { value: "1" } });
     fireEvent.click(within(form).getByRole("button", { name: "Close and print Z-report" }));
     fireEvent.click(within(form).getByRole("button", { name: "Yes, close" }));
