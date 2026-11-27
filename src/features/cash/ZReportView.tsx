@@ -1,3 +1,4 @@
+import { ArrowDownLeft, ArrowUpRight, DoorOpen } from "lucide-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { ZReport } from "@/db/bindings";
@@ -22,21 +23,49 @@ export function MovementList({ items }: { items: ZReport["drawer"] }) {
       minute: "2-digit",
     });
   return (
-    <ul className="flex flex-col gap-1 text-base">
-      {items.map((m) => (
-        <li key={`${m.kind}-${m.created_at}`} className="flex flex-wrap justify-between gap-x-4">
-          <span>
-            {clock(m.created_at)} · {t(`movements.kind.${m.kind}`, { defaultValue: m.kind })}
-            {m.reason !== "" && ` · ${m.reason}`}
-            <span className="text-muted-foreground">
-              {" "}
-              · {m.staff}
-              {m.approved_by && ` (${t("z.approvedBy", { name: m.approved_by })})`}
-            </span>
-          </span>
-          {m.kind !== "no_sale" && <span className="font-mono">{formatMoney(m.amount)}</span>}
-        </li>
-      ))}
+    <ul className="divide-y divide-border/60 overflow-hidden rounded-lg border border-border/70 bg-background/60">
+      {items.map((m) => {
+        const isPayIn = m.kind === "pay_in";
+        const isPayOut = m.kind === "pay_out";
+        return (
+          <li
+            key={`${m.kind}-${m.created_at}`}
+            className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm transition-colors hover:bg-muted/40"
+          >
+            <div className="flex min-w-0 flex-wrap items-center gap-2.5">
+              <span
+                className={cn(
+                  "inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium",
+                  isPayIn && "bg-success-surface text-success-foreground",
+                  isPayOut && "bg-destructive/15 text-destructive",
+                  !isPayIn && !isPayOut && "bg-muted text-muted-foreground",
+                )}
+              >
+                {isPayIn && <ArrowDownLeft className="h-3.5 w-3.5" aria-hidden />}
+                {isPayOut && <ArrowUpRight className="h-3.5 w-3.5" aria-hidden />}
+                {!isPayIn && !isPayOut && <DoorOpen className="h-3.5 w-3.5" aria-hidden />}
+                {t(`movements.kind.${m.kind}`, { defaultValue: m.kind })}
+              </span>
+              {m.reason !== "" && <span className="font-medium text-foreground">{m.reason}</span>}
+              <span className="text-xs text-muted-foreground">
+                {clock(m.created_at)} · {m.staff}
+                {m.approved_by && ` (${t("z.approvedBy", { name: m.approved_by })})`}
+              </span>
+            </div>
+            {m.kind !== "no_sale" && (
+              <span
+                className={cn(
+                  "font-mono text-sm font-semibold tabular-nums",
+                  isPayIn && "text-success-foreground",
+                  isPayOut && "text-destructive",
+                )}
+              >
+                {formatMoney(m.amount)}
+              </span>
+            )}
+          </li>
+        );
+      })}
     </ul>
   );
 }
