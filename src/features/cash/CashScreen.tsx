@@ -358,120 +358,124 @@ function CloseForm({
         </Button>
       </div>
 
-      {byTotal ? (
-        <div className="max-w-sm">
-          <Field id="counted-cash" label={t("close.counted")}>
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start">
+        <div className="lg:col-span-7">
+          {byTotal ? (
+            <Field id="counted-cash" label={t("close.counted")}>
+              <Input
+                id="counted-cash"
+                inputMode="decimal"
+                placeholder="0.00"
+                className={`${FIELD} font-mono text-lg`}
+                value={counted}
+                onChange={(e) => setCounted(e.target.value)}
+              />
+            </Field>
+          ) : (
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+              {DENOMINATIONS.map((v) => {
+                const raw = (counts[v] ?? "").trim();
+                const parsedCount = /^\d{1,6}$/.test(raw) ? Number.parseInt(raw, 10) : 0;
+                const lineTotal = parsedCount > 0 ? v * parsedCount : null;
+                return (
+                  <div
+                    key={v}
+                    className="flex flex-col gap-1.5 rounded-lg border border-border/70 bg-background/70 p-3 transition-colors focus-within:border-primary/60 focus-within:ring-1 focus-within:ring-primary/30"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <Label htmlFor={`denom-${v}`} className="text-xs font-semibold text-foreground">
+                        {t("close.denomination", { value: formatMoney(v).replace("Rs ", "") })}
+                      </Label>
+                      {lineTotal !== null && (
+                        <span className="font-mono text-[11px] font-medium text-primary tabular-nums">
+                          {formatMoney(lineTotal)}
+                        </span>
+                      )}
+                    </div>
+                    <Input
+                      id={`denom-${v}`}
+                      inputMode="numeric"
+                      placeholder="0"
+                      className="h-10 text-right font-mono text-base tabular-nums"
+                      value={counts[v] ?? ""}
+                      onChange={(e) => setCounts((c) => ({ ...c, [v]: e.target.value }))}
+                    />
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        <div className="flex flex-col gap-4 rounded-xl border border-border/70 bg-background/60 p-4 lg:col-span-5">
+          <dl className="grid grid-cols-2 gap-3" aria-live="polite">
+            {expected !== null && (
+              <div className="flex flex-col gap-0.5">
+                <dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                  {t("close.shouldBe")}
+                </dt>
+                <dd className="font-mono text-lg font-semibold tabular-nums">{formatMoney(expected)}</dd>
+              </div>
+            )}
+            <div className={cn("flex flex-col gap-0.5", expected !== null && "text-right")}>
+              <dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                {t("close.youCounted")}
+              </dt>
+              <dd className="font-mono text-lg font-semibold tabular-nums">
+                {total === null ? "–" : formatMoney(total)}
+              </dd>
+            </div>
+            {verdict && expected !== null && total !== null && (
+              <dd
+                className={cn(
+                  "col-span-2 mt-1 flex items-center gap-2 rounded-lg border px-3 py-2 text-base font-semibold",
+                  total === expected && "border-primary/30 bg-success-surface text-success-foreground",
+                  total < expected && "border-destructive/30 bg-destructive/10 text-destructive",
+                  total > expected && "border-warning/30 bg-warning/10 text-warning",
+                )}
+              >
+                {total === expected ? (
+                  <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden />
+                ) : (
+                  <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden />
+                )}
+                <span>{verdict}</span>
+              </dd>
+            )}
+          </dl>
+
+          <Field id="close-note" label={t("close.note")}>
             <Input
-              id="counted-cash"
-              inputMode="decimal"
-              placeholder="0.00"
-              className={`${FIELD} font-mono text-lg`}
-              value={counted}
-              onChange={(e) => setCounted(e.target.value)}
+              id="close-note"
+              className={FIELD}
+              value={note}
+              maxLength={500}
+              onChange={(e) => setNote(e.target.value)}
             />
           </Field>
-        </div>
-      ) : (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-          {DENOMINATIONS.map((v) => {
-            const raw = (counts[v] ?? "").trim();
-            const parsedCount = /^\d{1,6}$/.test(raw) ? Number.parseInt(raw, 10) : 0;
-            const lineTotal = parsedCount > 0 ? v * parsedCount : null;
-            return (
-              <div
-                key={v}
-                className="flex flex-col gap-1.5 rounded-lg border border-border/70 bg-background/70 p-3 transition-colors focus-within:border-primary/60 focus-within:ring-1 focus-within:ring-primary/30"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <Label htmlFor={`denom-${v}`} className="text-xs font-semibold text-foreground">
-                    {t("close.denomination", { value: formatMoney(v).replace("Rs ", "") })}
-                  </Label>
-                  {lineTotal !== null && (
-                    <span className="font-mono text-[11px] font-medium text-primary tabular-nums">
-                      {formatMoney(lineTotal)}
-                    </span>
-                  )}
-                </div>
-                <Input
-                  id={`denom-${v}`}
-                  inputMode="numeric"
-                  placeholder="0"
-                  className="h-10 text-right font-mono text-base tabular-nums"
-                  value={counts[v] ?? ""}
-                  onChange={(e) => setCounts((c) => ({ ...c, [v]: e.target.value }))}
-                />
-              </div>
-            );
-          })}
-        </div>
-      )}
-
-      <dl
-        className="grid grid-cols-2 gap-3 rounded-xl border border-border/70 bg-background/80 p-4"
-        aria-live="polite"
-      >
-        {expected !== null && (
-          <div className="flex flex-col gap-0.5">
-            <dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-              {t("close.shouldBe")}
-            </dt>
-            <dd className="font-mono text-lg font-semibold tabular-nums">{formatMoney(expected)}</dd>
+          <Alert message={localError ?? serverError} />
+          {confirming && (
+            <p
+              role="status"
+              className="rounded-lg border border-warning/40 bg-warning/10 px-3.5 py-2.5 text-sm font-medium text-warning"
+            >
+              {t("close.confirm")}
+            </p>
+          )}
+          <div className="flex flex-wrap gap-2 pt-1">
+            <Button type="submit" size="pos" className="flex-1" disabled={close.isPending}>
+              {confirming ? t("close.confirmYes") : t("close.submit")}
+            </Button>
+            <Button
+              type="button"
+              size="pos"
+              variant="outline"
+              onClick={confirming ? () => setConfirming(false) : onDone}
+            >
+              {confirming ? t("close.back") : t("common:actions.cancel")}
+            </Button>
           </div>
-        )}
-        <div className={cn("flex flex-col gap-0.5", expected !== null && "text-right")}>
-          <dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-            {t("close.youCounted")}
-          </dt>
-          <dd className="font-mono text-lg font-semibold tabular-nums">
-            {total === null ? "–" : formatMoney(total)}
-          </dd>
         </div>
-        {verdict && expected !== null && total !== null && (
-          <dd
-            className={cn(
-              "col-span-2 mt-1 flex items-center gap-2 rounded-lg border px-3 py-2 text-base font-semibold",
-              total === expected && "border-primary/30 bg-success-surface text-success-foreground",
-              total < expected && "border-destructive/30 bg-destructive/10 text-destructive",
-              total > expected && "border-warning/30 bg-warning/10 text-warning",
-            )}
-          >
-            {total === expected ? (
-              <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden />
-            ) : (
-              <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden />
-            )}
-            <span>{verdict}</span>
-          </dd>
-        )}
-      </dl>
-
-      <Field id="close-note" label={t("close.note")}>
-        <Input
-          id="close-note"
-          className={FIELD}
-          value={note}
-          maxLength={500}
-          onChange={(e) => setNote(e.target.value)}
-        />
-      </Field>
-      <Alert message={localError ?? serverError} />
-      {confirming && (
-        <p role="status" className="rounded-lg border border-warning/40 bg-warning/10 px-3.5 py-2.5 text-sm font-medium text-warning">
-          {t("close.confirm")}
-        </p>
-      )}
-      <div className="flex flex-wrap gap-2 pt-1">
-        <Button type="submit" size="pos" disabled={close.isPending}>
-          {confirming ? t("close.confirmYes") : t("close.submit")}
-        </Button>
-        <Button
-          type="button"
-          size="pos"
-          variant="outline"
-          onClick={confirming ? () => setConfirming(false) : onDone}
-        >
-          {confirming ? t("close.back") : t("common:actions.cancel")}
-        </Button>
       </div>
     </form>
   );
@@ -556,15 +560,22 @@ function SessionPanel({ session, onClosed }: { session: CashSession; onClosed: (
           </Button>
         </Can>
       </div>
-      {mode?.kind === "movement" && (
-        <MovementForm key={mode.movement} movement={mode.movement} onDone={done} onApproval={setPending} />
-      )}
-      {mode?.kind === "noSale" && <NoSaleForm onDone={done} onApproval={setPending} />}
       {mode?.kind === "close" && (
         <CloseForm expected={live?.expected_cash ?? null} onDone={done} onClosed={onClosed} />
       )}
 
-      <section aria-labelledby="movements-title" className="flex flex-col gap-3 rounded-xl border border-border bg-card/50 p-5">
+      <div
+        className={cn(
+          "grid grid-cols-1 gap-5 items-start",
+          (mode?.kind === "movement" || mode?.kind === "noSale") && "lg:grid-cols-2",
+        )}
+      >
+        {mode?.kind === "movement" && (
+          <MovementForm key={mode.movement} movement={mode.movement} onDone={done} onApproval={setPending} />
+        )}
+        {mode?.kind === "noSale" && <NoSaleForm onDone={done} onApproval={setPending} />}
+
+        <section aria-labelledby="movements-title" className="flex flex-col gap-3 rounded-xl border border-border bg-card/50 p-5">
         <div className="flex items-center justify-between gap-2">
           <h3 id="movements-title" className="text-lg font-semibold">
             {t("movements.title")}
@@ -581,6 +592,7 @@ function SessionPanel({ session, onClosed }: { session: CashSession; onClosed: (
           <p className="text-sm text-muted-foreground">{t("movements.empty")}</p>
         )}
       </section>
+      </div>
 
       {pending && (
         <ApprovalDialog
