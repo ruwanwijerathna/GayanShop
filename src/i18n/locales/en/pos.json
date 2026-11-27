@@ -83,17 +83,17 @@
     "reason": "Reason for the lower price",
     "reasonRequired": "Give a reason for selling below the list price.",
     "belowMin": "Below the minimum price of {{price}}: needs a supervisor.",
-    "discount": "Line discount (Rs or %)",
+    "discount": "Line discount (%)",
     "save": "Apply",
     "remove": "Remove line",
     "none": "Add an item first."
   },
   "bill": {
     "title": "Bill discount",
-    "amount": "Discount (Rs or %)",
+    "amount": "Discount (%)",
     "save": "Apply",
     "clear": "Remove discount",
-    "invalid": "Enter an amount such as 150 or a percentage such as 5%.",
+    "invalid": "Enter a percentage between 0 and 100 (such as 5 or 10).",
     "tooBig": "The discount can't be more than the bill."
   },
   "pay": {

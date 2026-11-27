@@ -913,7 +913,7 @@ describe("PosScreen", () => {
       fireEvent.click(within(dialog).getByRole("button", { name: "Apply" }));
 
       await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-      expect(cartStore.getState().lines[0]?.lineDiscount).toBe(5_000);
+      expect(cartStore.getState().lines[0]?.lineDiscount).toBe(22_500);
     });
 
     it("renders line total with whitespace-nowrap preventing awkward line breaks", async () => {

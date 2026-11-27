@@ -12,7 +12,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { formatMoney, parseMajor, toMajorInput, type Money } from "@/lib/money";
-import { parseDiscount } from "../lib/discountInput";
+import { formatDiscountPercent, parseDiscount } from "../lib/discountInput";
 import { cartStore, MAX_LINE_QTY, type CartLine } from "../store/cart.store";
 
 const FIELD = "h-12 text-lg tabular-nums";
@@ -27,7 +27,9 @@ export function LineEditDialog({ line, onClose }: { line: CartLine; onClose: () 
   const [qty, setQty] = useState(String(line.qty));
   const [price, setPrice] = useState(toMajorInput(line.unitPrice));
   const [reason, setReason] = useState(line.overrideReason ?? "");
-  const [discount, setDiscount] = useState(line.lineDiscount > 0 ? toMajorInput(line.lineDiscount) : "");
+  const [discount, setDiscount] = useState(
+    formatDiscountPercent(line.lineDiscount, line.unitPrice * line.qty),
+  );
 
   const qtyN = /^\d{1,4}$/.test(qty.trim()) ? Number.parseInt(qty.trim(), 10) : null;
   const priceN = parseMajor(price);
@@ -113,15 +115,24 @@ export function LineEditDialog({ line, onClose }: { line: CartLine; onClose: () 
           )}
           <div className="flex flex-col gap-2">
             <Label htmlFor="line-discount">{t("line.discount")}</Label>
-            <Input
-              id="line-discount"
-              ref={discountRef}
-              className={FIELD}
-              value={discount}
-              placeholder="0 / 5%"
-              onChange={(e) => setDiscount(e.target.value)}
-              aria-invalid={discountN === null || discountN > gross}
-            />
+            <div className="relative flex items-center">
+              <Input
+                id="line-discount"
+                ref={discountRef}
+                className={`${FIELD} pr-10`}
+                inputMode="decimal"
+                value={discount}
+                placeholder="0"
+                onChange={(e) => setDiscount(e.target.value)}
+                aria-invalid={discountN === null || discountN > gross}
+              />
+              <span className="pointer-events-none absolute right-3.5 text-base font-semibold text-muted-foreground">
+                %
+              </span>
+            </div>
+            {discountN !== null && discountN > 0 && discountN <= gross && (
+              <p className="text-sm text-muted-foreground tabular-nums">− {formatMoney(discountN)}</p>
+            )}
           </div>
           <DialogFooter className="flex flex-row justify-between sm:justify-between">
             <Button
@@ -156,7 +167,7 @@ export function BillDiscountDialog({
   onClose: () => void;
 }) {
   const { t } = useTranslation("pos");
-  const [value, setValue] = useState(current > 0 ? toMajorInput(current) : "");
+  const [value, setValue] = useState(formatDiscountPercent(current, base));
   const amount = parseDiscount(value, base);
   const error = amount === null ? t("bill.invalid") : amount > base ? t("bill.tooBig") : null;
 
@@ -177,15 +188,21 @@ export function BillDiscountDialog({
         <form onSubmit={submit} className="flex flex-col gap-4">
           <div className="flex flex-col gap-2">
             <Label htmlFor="bill-discount">{t("bill.amount")}</Label>
-            <Input
-              id="bill-discount"
-              className={FIELD}
-              value={value}
-              placeholder="0 / 5%"
-              onChange={(e) => setValue(e.target.value)}
-              aria-invalid={error !== null}
-              aria-describedby="bill-discount-error"
-            />
+            <div className="relative flex items-center">
+              <Input
+                id="bill-discount"
+                className={`${FIELD} pr-10`}
+                inputMode="decimal"
+                value={value}
+                placeholder="0"
+                onChange={(e) => setValue(e.target.value)}
+                aria-invalid={error !== null}
+                aria-describedby="bill-discount-error"
+              />
+              <span className="pointer-events-none absolute right-3.5 text-base font-semibold text-muted-foreground">
+                %
+              </span>
+            </div>
             <p id="bill-discount-error" className="min-h-5 text-sm text-destructive">
               {error}
             </p>
