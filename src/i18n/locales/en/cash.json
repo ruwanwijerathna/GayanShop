@@ -1,5 +1,6 @@
 {
   "title": "Cash drawer",
+  "subtitle": "Open or close today's shift, record pay-ins and pay-outs, and review past shifts.",
   "noSession": "No cash session is open on this counter. Open one to start selling.",
   "open": {
     "title": "Open a session",
@@ -142,10 +143,20 @@
       "date": "Date",
       "counter": "Counter",
       "cashier": "Opened by",
+      "status": "Status",
+      "float": "Opening float",
       "sales": "Sales",
       "expected": "Should be",
       "counted": "Counted",
-      "difference": "Difference"
+      "difference": "Difference",
+      "actions": "Actions"
+    },
+    "searchLabel": "Search shift history",
+    "searchPlaceholder": "Search cashier, counter, date or note…",
+    "billsCount_one": "{{count}} bill",
+    "billsCount_other": "{{count}} bills",
+    "actions": {
+      "view": "View Z-report for {{date}}"
     },
     "diff": {
       "exact": "Exact",

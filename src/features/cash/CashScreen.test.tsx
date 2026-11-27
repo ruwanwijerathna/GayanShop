@@ -320,8 +320,6 @@ describe("CashScreen history", () => {
   };
   const openHistory = async (perms?: Perm[]) => {
     renderAs(perms);
-    fireEvent.mouseDown(await screen.findByRole("tab", { name: "History" }), { button: 0 });
-    fireEvent.click(screen.getByRole("tab", { name: "History" }));
   };
 
   it("lists past shifts with the difference in words", async () => {
@@ -331,7 +329,7 @@ describe("CashScreen history", () => {
     expect(screen.getByText("Exact")).toBeInTheDocument();
     expect(commands.cashHistory).toHaveBeenCalledWith(
       { device_id: null, variance_only: false, from: "2026-10-22", to: "2026-11-20" },
-      100,
+      200,
     );
   });
 
@@ -343,7 +341,7 @@ describe("CashScreen history", () => {
     await waitFor(() =>
       expect(commands.cashHistory).toHaveBeenLastCalledWith(
         { device_id: null, variance_only: true, from: "2026-10-22", to: "2026-11-20" },
-        100,
+        200,
       ),
     );
   });

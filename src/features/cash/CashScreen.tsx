@@ -20,7 +20,6 @@ import { translateError } from "@/i18n";
 import { playCue } from "@/lib/audio";
 import { formatMoney, parseMajor } from "@/lib/money";
 import { MovementList, ZReportView } from "./ZReportView";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { CashHistory } from "./CashHistory";
 import { PrintZButton } from "./PrintZButton";
 
@@ -577,24 +576,15 @@ function Today() {
 export function CashScreen() {
   const { t } = useTranslation("cash");
   return (
-    <section className="flex flex-col gap-4">
-      <h1 className="text-2xl font-semibold">{t("title")}</h1>
-      <Tabs defaultValue="today" className="gap-4">
-        <TabsList aria-label={t("tabs.label")}>
-          <TabsTrigger value="today" className="h-12 px-6 text-base">
-            {t("tabs.today")}
-          </TabsTrigger>
-          <TabsTrigger value="history" className="h-12 px-6 text-base">
-            {t("tabs.history")}
-          </TabsTrigger>
-        </TabsList>
-        <TabsContent value="today" className="flex flex-col gap-4">
-          <Today />
-        </TabsContent>
-        <TabsContent value="history">
-          <CashHistory />
-        </TabsContent>
-      </Tabs>
+    <section className="flex flex-col gap-6">
+      <header className="flex items-start justify-between gap-4">
+        <div className="flex min-w-0 flex-col gap-1">
+          <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{t("title")}</h1>
+          <p className="text-sm text-muted-foreground">{t("subtitle")}</p>
+        </div>
+      </header>
+      <Today />
+      <CashHistory />
     </section>
   );
 }
