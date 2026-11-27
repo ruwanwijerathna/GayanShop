@@ -8,7 +8,7 @@ export function NoSessionIllustration({ className }: { className?: string }) {
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
       aria-hidden="true"
-      className={cn("h-44 w-64 select-none sm:h-48 sm:w-72", className)}
+      className={cn("h-56 w-80 select-none sm:h-64 sm:w-[24rem]", className)}
     >
       {/* Ambient pulsing halo */}
       <circle cx="140" cy="96" r="68" fill="var(--primary)" fillOpacity="0.08">
