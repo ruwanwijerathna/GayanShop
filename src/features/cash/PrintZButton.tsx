@@ -19,7 +19,8 @@ export function PrintZButton({ sessionId, report }: { sessionId: string; report?
   const [previewOpen, setPreviewOpen] = useState(false);
 
   const previewBeforePrint =
-    profile.data?.preview_before_print ?? localStorage.getItem("pos_preview_receipt") === "true";
+    Boolean(profile.data?.preview_before_print) ||
+    localStorage.getItem("pos_preview_receipt") === "true";
 
   return (
     <Can perm="REPRINT_RECEIPT">

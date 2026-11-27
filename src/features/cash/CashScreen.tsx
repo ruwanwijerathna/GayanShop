@@ -623,7 +623,8 @@ function Today() {
     current.error instanceof CommandError ? translateError(i18n.t, current.error.error) : null;
 
   const previewBeforePrint =
-    printerProfile.data?.preview_before_print ?? localStorage.getItem("pos_preview_receipt") === "true";
+    Boolean(printerProfile.data?.preview_before_print) ||
+    localStorage.getItem("pos_preview_receipt") === "true";
 
   const handleClosed = (z: ZReport) => {
     setClosed(z);
