@@ -120,9 +120,10 @@ function GroupTable({
 
 function ValuationTab() {
   const { t } = useTranslation("inventory");
+  const { session } = useSession();
   const [date, setDate] = useState("");
   const asOf = /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : null;
-  const v = useStockValuation(asOf);
+  const v = useStockValuation(asOf, session?.role_name ?? null);
   const d = v.data;
   const totals: Totals | null = d
     ? { units: d.total_units, value_at_cost: d.value_at_cost, value_at_retail: d.value_at_retail }

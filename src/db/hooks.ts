@@ -117,7 +117,8 @@ export const queryKeys = {
   restoreCandidates: ["restore", "candidates"] as const,
   staff: ["staff", "list"] as const,
   labelTemplates: ["labels", "templates"] as const,
-  valuation: (asOf: string | null) => ["inventory", "valuation", asOf ?? "now"] as const,
+  valuation: (asOf: string | null, role?: string | null) =>
+    ["inventory", "valuation", asOf ?? "now", role ?? ""] as const,
   oversold: ["inventory", "oversold"] as const,
   quickSales: (show: QuickSaleStatus | null) => ["quickSales", "review", show ?? "all"] as const,
   quickSaleDetail: (key: string) => ["quickSales", "detail", key] as const,
@@ -737,9 +738,9 @@ export const labelPrinting = {
 
 // ───────── stock operations (doc §3.1, §5) ─────────
 
-export function useStockValuation(asOf: string | null) {
+export function useStockValuation(asOf: string | null, role?: string | null) {
   return useQuery({
-    queryKey: queryKeys.valuation(asOf),
+    queryKey: queryKeys.valuation(asOf, role),
     queryFn: () => unwrap(commands.stockValuation(asOf)),
   });
 }
