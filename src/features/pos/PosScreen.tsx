@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import {
   ArrowLeftRight,
+  ArrowRight,
   CircleHelp,
   Ellipsis,
   Hand,
@@ -60,6 +61,7 @@ import { formatMoney } from "@/lib/money";
 import { cn } from "@/lib/utils";
 import { Cart } from "./components/Cart";
 import { ExchangeDialog } from "./components/ExchangeDialog";
+import { NoSessionIllustration } from "./components/NoSessionIllustration";
 import { BillDiscountDialog, LineEditDialog } from "./components/DiscountDialogs";
 import { PaymentDialog } from "./components/PaymentDialog";
 import { QuickSaleBar } from "./components/QuickSaleBar";
@@ -94,11 +96,46 @@ export function PosScreen() {
   if (cash.isPending) return null;
   if (!cash.data) {
     return (
-      <div className="flex flex-col items-center gap-4 p-10 text-center">
-        <p className="text-lg">{t("noSession")}</p>
-        <Button asChild size="pos">
-          <Link to="/cash">{t("openCash")}</Link>
-        </Button>
+      <div className="flex min-h-[calc(100vh-5rem)] items-center justify-center p-6">
+        <div className="relative flex w-full max-w-lg flex-col items-center overflow-hidden rounded-2xl border border-border/70 bg-card/60 px-6 py-10 text-center shadow-sm backdrop-blur-sm sm:px-10">
+          <div className="pointer-events-none absolute -top-24 h-48 w-48 rounded-full bg-primary/10 blur-3xl" />
+
+          <span className="mb-4 inline-flex items-center gap-2 rounded-full border border-border bg-background/80 px-3 py-1 text-xs font-medium text-muted-foreground">
+            <span className="h-2 w-2 rounded-full bg-warning animate-pulse" />
+            {t("noSessionBadge")}
+          </span>
+
+          <NoSessionIllustration className="mb-4" />
+
+          <h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
+            {t("noSession")}
+          </h1>
+          <p className="mt-2 max-w-md text-sm leading-relaxed text-muted-foreground">
+            {t("noSessionHint")}
+          </p>
+
+          <Button asChild size="pos" className="mt-6 gap-2 px-6 shadow-sm">
+            <Link to="/cash">
+              {t("openCash")}
+              <ArrowRight className="h-4 w-4" />
+            </Link>
+          </Button>
+
+          <div className="mt-8 grid w-full grid-cols-1 gap-2.5 border-t border-border/60 pt-6 text-left sm:grid-cols-3">
+            <div className="rounded-lg border border-border/50 bg-background/50 p-3">
+              <p className="text-xs font-medium text-foreground">{t("noSessionSteps.openTitle")}</p>
+              <p className="mt-0.5 text-[11px] text-muted-foreground">{t("noSessionSteps.openDesc")}</p>
+            </div>
+            <div className="rounded-lg border border-border/50 bg-background/50 p-3">
+              <p className="text-xs font-medium text-foreground">{t("noSessionSteps.scanTitle")}</p>
+              <p className="mt-0.5 text-[11px] text-muted-foreground">{t("noSessionSteps.scanDesc")}</p>
+            </div>
+            <div className="rounded-lg border border-border/50 bg-background/50 p-3">
+              <p className="text-xs font-medium text-foreground">{t("noSessionSteps.payTitle")}</p>
+              <p className="mt-0.5 text-[11px] text-muted-foreground">{t("noSessionSteps.payDesc")}</p>
+            </div>
+          </div>
+        </div>
       </div>
     );
   }
