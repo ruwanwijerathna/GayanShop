@@ -289,6 +289,24 @@ describe("CashScreen", () => {
     expect(await screen.findByTestId("expected-cash")).toBeInTheDocument();
   });
 
+  it("shows Z-report preview dialog when receipt preview is enabled", async () => {
+    vi.mocked(commands.closeCashSession).mockImplementation(() => ok(z));
+    localStorage.setItem("pos_preview_receipt", "true");
+    try {
+      renderAs();
+      fireEvent.click(await screen.findByRole("button", { name: "Close session" }));
+      const form = screen.getByRole("form", { name: "Count the drawer and close" });
+      fireEvent.change(within(form).getByLabelText("Counted cash (Rs)"), { target: { value: "5,800" } });
+      fireEvent.click(within(form).getByRole("button", { name: "Close and print Z-report" }));
+      fireEvent.click(within(form).getByRole("button", { name: "Yes, close" }));
+
+      const preview = await screen.findByRole("dialog", { name: /Z-report/i });
+      expect(within(preview).getByRole("button", { name: "Print" })).toBeInTheDocument();
+    } finally {
+      localStorage.removeItem("pos_preview_receipt");
+    }
+  });
+
   it("adds up a denomination count, ignoring blanks and refusing non-numbers", () => {
     expect(denominationTotal({})).toBe(0);
     expect(denominationTotal({ 500_000: "2", 100: " 3 " })).toBe(1_000_300);

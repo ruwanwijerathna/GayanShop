@@ -3,10 +3,11 @@ import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { ApprovalDialog } from "@/components/auth/ApprovalDialog";
 import { Can } from "@/components/auth/Can";
+import { ZReportDialog } from "@/components/receipt/ZReportDialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import type { CashSession, DrawerMovementKind, Perm, ZReport } from "@/db/bindings";
+import type { CashSession, DrawerMovementKind, Perm, ZReport_Serialize as ZReport } from "@/db/bindings";
 import { CommandError } from "@/db/client";
 import {
   useCashSessionReport,
@@ -15,6 +16,7 @@ import {
   useDrawerMovement,
   useNoSale,
   useOpenCashSession,
+  usePrinterProfile,
 } from "@/db/hooks";
 import { translateError } from "@/i18n";
 import { playCue } from "@/lib/audio";
@@ -614,23 +616,38 @@ function SessionPanel({ session, onClosed }: { session: CashSession; onClosed: (
 function Today() {
   const { t, i18n } = useTranslation(["cash", "common"]);
   const current = useCurrentCashSession();
+  const printerProfile = usePrinterProfile();
   const [closed, setClosed] = useState<ZReport | null>(null);
+  const [previewReport, setPreviewReport] = useState<ZReport | null>(null);
   const loadError =
     current.error instanceof CommandError ? translateError(i18n.t, current.error.error) : null;
 
+  const previewBeforePrint =
+    printerProfile.data?.preview_before_print ?? localStorage.getItem("pos_preview_receipt") === "true";
+
+  const handleClosed = (z: ZReport) => {
+    setClosed(z);
+    if (previewBeforePrint) {
+      setPreviewReport(z);
+    }
+  };
+
   if (closed) {
     return (
-      <ZReportView
-        report={closed}
-        actions={
-          <>
-            <PrintZButton sessionId={closed.session.id} />
-            <Button type="button" size="pos" onClick={() => setClosed(null)}>
-              {t("z.done")}
-            </Button>
-          </>
-        }
-      />
+      <>
+        <ZReportView
+          report={closed}
+          actions={
+            <>
+              <PrintZButton sessionId={closed.session.id} report={closed} />
+              <Button type="button" size="pos" onClick={() => setClosed(null)}>
+                {t("z.done")}
+              </Button>
+            </>
+          }
+        />
+        <ZReportDialog report={previewReport} isReprint={false} onClose={() => setPreviewReport(null)} />
+      </>
     );
   }
   return (
@@ -639,7 +656,7 @@ function Today() {
       {current.isLoading ? (
         <p className="text-muted-foreground">{t("common:table.loading")}</p>
       ) : current.data ? (
-        <SessionPanel session={current.data} onClosed={setClosed} />
+        <SessionPanel session={current.data} onClosed={handleClosed} />
       ) : (
         <Can perm="CASH_SESSION_MANAGE" fallback={<p>{t("noSession")}</p>}>
           <OpenSessionForm />

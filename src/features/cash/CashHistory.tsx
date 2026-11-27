@@ -70,7 +70,11 @@ function Detail({ row, onClose }: { row: Row; onClose: () => void }) {
         {report.data && (
           <ZReportView
             report={report.data}
-            actions={report.data.session.status === "closed" && <PrintZButton sessionId={row.session.id} />}
+            actions={
+              report.data.session.status === "closed" && (
+                <PrintZButton sessionId={row.session.id} report={report.data} />
+              )
+            }
           />
         )}
       </DialogContent>
