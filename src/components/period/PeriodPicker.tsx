@@ -80,7 +80,7 @@ export function PeriodPicker({
           ))}
         </div>
       )}
-      <div className="flex flex-wrap items-end gap-3">
+      <div className={cn("flex flex-wrap", compact ? "items-center gap-2" : "items-end gap-3")}>
         {value.kind === "day" && (
           <div className="flex flex-col gap-2">
             {!compact && <Label htmlFor="period-day">{t("period.date")}</Label>}
@@ -152,6 +152,7 @@ export function PeriodPicker({
                 onChange={(e) => setDate(e.target.value, (from) => ({ ...value, from }))}
               />
             </div>
+            {compact && <span className="text-muted-foreground">–</span>}
             <div className="flex flex-col gap-2">
               {!compact && <Label htmlFor="period-to">{t("period.to")}</Label>}
               <Input
