@@ -53,7 +53,7 @@ export function PeriodPicker({
     if (DATE.test(text)) onChange(make(text));
   };
   const compact = variant === "select";
-  const inputClass = compact ? "h-10 rounded-xl text-sm" : FIELD;
+  const inputClass = compact ? "h-12 rounded-xl text-base" : FIELD;
   return (
     <div className={cn("flex gap-3", compact ? "flex-wrap items-center gap-2.5" : "flex-col")}>
       {compact ? (
@@ -62,7 +62,7 @@ export function PeriodPicker({
           value={value.kind}
           onValueChange={(k) => onChange(periodFor(k as PeriodKind, today))}
           options={PERIOD_KINDS.map((k) => ({ value: k, label: t(`period.${k}`) }))}
-          className="h-10 w-auto min-w-36 rounded-xl"
+          className="w-auto min-w-36 rounded-xl"
         />
       ) : (
         <div className="flex flex-wrap gap-2" role="group" aria-label={t("period.label")}>
@@ -142,21 +142,23 @@ export function PeriodPicker({
         {value.kind === "custom" && (
           <>
             <div className="flex flex-col gap-2">
-              <Label htmlFor="period-from">{t("period.from")}</Label>
+              {!compact && <Label htmlFor="period-from">{t("period.from")}</Label>}
               <Input
                 id="period-from"
                 type="date"
-                className={FIELD}
+                aria-label={t("period.from")}
+                className={inputClass}
                 value={value.from}
                 onChange={(e) => setDate(e.target.value, (from) => ({ ...value, from }))}
               />
             </div>
             <div className="flex flex-col gap-2">
-              <Label htmlFor="period-to">{t("period.to")}</Label>
+              {!compact && <Label htmlFor="period-to">{t("period.to")}</Label>}
               <Input
                 id="period-to"
                 type="date"
-                className={FIELD}
+                aria-label={t("period.to")}
+                className={inputClass}
                 value={value.to}
                 onChange={(e) => setDate(e.target.value, (to) => ({ ...value, to }))}
               />

@@ -393,7 +393,7 @@ function CustomerList({ onOpen }: { onOpen: (id: string) => void }) {
             id="cust-search"
             type="search"
             placeholder={t("search")}
-            className="h-10 pl-9 text-sm"
+            className="h-12 rounded-xl pl-9 text-base"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
@@ -403,7 +403,7 @@ function CustomerList({ onOpen }: { onOpen: (id: string) => void }) {
           value={sort}
           onValueChange={(v) => setSort(v as CustomerSort)}
           options={SORTS.map((s) => ({ value: s, label: t(`sorts.${s}`) }))}
-          className="h-10 w-auto min-w-44 rounded-xl"
+          className="w-auto min-w-44 rounded-xl"
         />
       </div>
 
