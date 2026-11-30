@@ -1,7 +1,16 @@
 // Customer back office (doc §3.8, CUSTOMER_VIEW): the list (search by phone or name; sort by spend, visits,
 // last visit or name), the profile (totals, average basket, top products and categories, name and note),
 // purchase history with receipt drill-down, PDPA erasure, and analytics for any §5 period — all in one page.
-import type { ColumnDef } from "@tanstack/react-table";
+import {
+  flexRender,
+  getCoreRowModel,
+  getPaginationRowModel,
+  getSortedRowModel,
+  useReactTable,
+  type ColumnDef,
+  type SortingState,
+  type VisibilityState,
+} from "@tanstack/react-table";
 import { Eraser, MoreVertical, Save, Search } from "lucide-react";
 import { useMemo, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
@@ -10,10 +19,14 @@ import { Can } from "@/components/auth/Can";
 import { TopCustomersBar } from "@/components/charts/TopCustomersBar";
 import { SelectField } from "@/components/common/SelectField";
 import { DataTable } from "@/components/data-table/DataTable";
+import { DataTableColumnHeader } from "@/components/data-table/DataTableColumnHeader";
+import { DataTablePagination } from "@/components/data-table/DataTablePagination";
+import { DataTableViewOptions } from "@/components/data-table/DataTableViewOptions";
 import { ExportMenuItem } from "@/components/export/ExportButton";
 import { PeriodPicker, periodFor } from "@/components/period/PeriodPicker";
 import { ReceiptDialog } from "@/components/receipt/ReceiptDialog";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import {
   Dialog,
   DialogContent,
@@ -29,6 +42,8 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
 import type {
   CustomerProfile,
@@ -340,47 +355,94 @@ function CustomerList({ onOpen }: { onOpen: (id: string) => void }) {
   const { t } = useTranslation(["customers", "common"]);
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState<CustomerSort>("spend");
+  const [sorting, setSorting] = useState<SortingState>([]);
+  const [columnVisibility, setColumnVisibility] = useState<VisibilityState>({});
   const list = useCustomerList(search, sort);
   const rows = list.data?.rows ?? [];
   const columns = useMemo<ColumnDef<CustomerRow>[]>(
     () => [
       {
         id: "name",
-        header: t("columns.name"),
+        header: ({ column }) => <DataTableColumnHeader column={column} title={t("columns.name")} />,
         accessorFn: (r) => r.display_name ?? t("unnamed"),
-        enableSorting: false,
+        cell: ({ row }) => (
+          <span className="font-medium">{row.original.display_name ?? t("unnamed")}</span>
+        ),
       },
       {
         id: "phone",
-        header: t("columns.phone"),
+        header: ({ column }) => <DataTableColumnHeader column={column} title={t("columns.phone")} />,
         accessorFn: (r) => r.phone_display ?? "",
-        enableSorting: false,
+        cell: ({ row }) => (
+          <span className="font-mono text-sm text-muted-foreground">
+            {row.original.phone_display ?? "—"}
+          </span>
+        ),
       },
-      { id: "visits", header: t("columns.visits"), accessorFn: (r) => r.visit_count, enableSorting: false },
+      {
+        id: "visits",
+        header: ({ column }) => (
+          <DataTableColumnHeader column={column} title={t("columns.visits")} className="justify-end" />
+        ),
+        accessorFn: (r) => r.visit_count,
+        cell: ({ row }) => (
+          <span className="block text-right font-mono tabular-nums">{row.original.visit_count}</span>
+        ),
+      },
       {
         id: "spend",
-        header: t("columns.spend"),
-        accessorFn: (r) => formatMoney(r.total_spend),
-        enableSorting: false,
+        header: ({ column }) => (
+          <DataTableColumnHeader column={column} title={t("columns.spend")} className="justify-end" />
+        ),
+        accessorFn: (r) => r.total_spend,
+        cell: ({ row }) => (
+          <span className="block text-right font-mono font-medium tabular-nums">
+            {formatMoney(row.original.total_spend)}
+          </span>
+        ),
       },
       {
         id: "avg",
-        header: t("columns.avg"),
-        accessorFn: (r) => formatMoney(r.avg_basket),
-        enableSorting: false,
+        header: ({ column }) => (
+          <DataTableColumnHeader column={column} title={t("columns.avg")} className="justify-end" />
+        ),
+        accessorFn: (r) => r.avg_basket,
+        cell: ({ row }) => (
+          <span className="block text-right font-mono tabular-nums">
+            {formatMoney(row.original.avg_basket)}
+          </span>
+        ),
       },
       {
         id: "last",
-        header: t("columns.lastVisit"),
-        accessorFn: (r) => r.last_visit_date ?? "—",
-        enableSorting: false,
+        header: ({ column }) => <DataTableColumnHeader column={column} title={t("columns.lastVisit")} />,
+        accessorFn: (r) => r.last_visit_date ?? "",
+        cell: ({ row }) => (
+          <span className="font-mono text-sm text-muted-foreground">
+            {row.original.last_visit_date ?? "—"}
+          </span>
+        ),
       },
     ],
     [t],
   );
+
+  const table = useReactTable({
+    data: rows,
+    columns,
+    state: { sorting, columnVisibility },
+    onSortingChange: setSorting,
+    onColumnVisibilityChange: setColumnVisibility,
+    getRowId: (r) => r.id,
+    getCoreRowModel: getCoreRowModel(),
+    getSortedRowModel: getSortedRowModel(),
+    getPaginationRowModel: getPaginationRowModel(),
+    initialState: { pagination: { pageSize: 20 } },
+  });
+
   return (
-    <section className="flex flex-col gap-4 rounded-xl border border-border bg-card p-5 shadow-sm">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <Card className="gap-0 overflow-hidden py-0 shadow-sm">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/60 p-4">
         <div className="relative min-w-64 flex-1 sm:max-w-sm">
           <Search
             aria-hidden
@@ -398,28 +460,91 @@ function CustomerList({ onOpen }: { onOpen: (id: string) => void }) {
             onChange={(e) => setSearch(e.target.value)}
           />
         </div>
-        <SelectField
-          aria-label={t("sortBy")}
-          value={sort}
-          onValueChange={(v) => setSort(v as CustomerSort)}
-          options={SORTS.map((s) => ({ value: s, label: t(`sorts.${s}`) }))}
-          className="w-auto min-w-44 rounded-xl"
-        />
+        <div className="flex flex-wrap items-center gap-2">
+          <SelectField
+            aria-label={t("sortBy")}
+            value={sort}
+            onValueChange={(v) => setSort(v as CustomerSort)}
+            options={SORTS.map((s) => ({ value: s, label: t(`sorts.${s}`) }))}
+            className="w-auto min-w-44 rounded-xl"
+          />
+          <DataTableViewOptions
+            table={table}
+            labels={{
+              name: t("columns.name"),
+              phone: t("columns.phone"),
+              visits: t("columns.visits"),
+              spend: t("columns.spend"),
+              avg: t("columns.avg"),
+              last: t("columns.lastVisit"),
+            }}
+          />
+        </div>
       </div>
 
       <ErrorText error={list.error} />
-      {list.data?.truncated && <p className="text-xs text-muted-foreground">{t("truncated")}</p>}
+      {list.data?.truncated && <p className="px-4 pt-2 text-xs text-muted-foreground">{t("truncated")}</p>}
 
-      <DataTable<CustomerRow>
-        ariaLabel={t("title")}
-        columns={columns}
-        data={rows}
-        getRowId={(r) => r.id}
-        height={420}
-        emptyLabel={list.isLoading ? t("common:table.loading") : t("empty")}
-        onRowActivate={(r) => onOpen(r.id)}
-      />
-    </section>
+      <div className="overflow-x-auto">
+        <Table aria-label={t("title")}>
+          <TableHeader className="bg-muted/40">
+            {table.getHeaderGroups().map((hg) => (
+              <TableRow key={hg.id}>
+                {hg.headers.map((header) => (
+                  <TableHead key={header.id} className="px-4 py-2">
+                    {header.isPlaceholder
+                      ? null
+                      : flexRender(header.column.columnDef.header, header.getContext())}
+                  </TableHead>
+                ))}
+              </TableRow>
+            ))}
+          </TableHeader>
+          <TableBody>
+            {list.isLoading ? (
+              Array.from({ length: 5 }).map((_, i) => (
+                <TableRow key={i}>
+                  {columns.map((c) => (
+                    <TableCell key={c.id} className="px-4 py-3">
+                      <Skeleton className="h-5 w-full" />
+                    </TableCell>
+                  ))}
+                </TableRow>
+              ))
+            ) : table.getRowModel().rows.length === 0 ? (
+              <TableRow>
+                <TableCell colSpan={columns.length} className="h-28 text-center text-muted-foreground">
+                  {t("empty")}
+                </TableCell>
+              </TableRow>
+            ) : (
+              table.getRowModel().rows.map((row) => (
+                <TableRow
+                  key={row.id}
+                  tabIndex={0}
+                  className="cursor-pointer hover:bg-muted/50"
+                  onClick={() => onOpen(row.original.id)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      onOpen(row.original.id);
+                    }
+                  }}
+                >
+                  {row.getVisibleCells().map((cell) => (
+                    <TableCell key={cell.id} className="px-4 py-3">
+                      {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                    </TableCell>
+                  ))}
+                </TableRow>
+              ))
+            )}
+          </TableBody>
+        </Table>
+      </div>
+
+      <DataTablePagination table={table} />
+    </Card>
   );
 }
 

@@ -129,17 +129,17 @@ beforeEach(() => {
 
 async function openNimal() {
   renderWithProviders(<CustomersScreen />);
-  const grid = await screen.findByRole("grid", { name: "Customers" });
-  fireEvent.click(await within(grid).findByText("Nimal"));
+  const table = await screen.findByRole("table", { name: "Customers" });
+  fireEvent.click(await within(table).findByText("Nimal"));
   return screen.findByRole("region", { name: "Customer profile" });
 }
 
 describe("CustomersScreen", () => {
   it("lists customers by spend and re-queries on search and sort", async () => {
     renderWithProviders(<CustomersScreen />);
-    const grid = await screen.findByRole("grid", { name: "Customers" });
-    expect(await within(grid).findByText("077 123 4567")).toBeInTheDocument();
-    expect(within(grid).getByText("Rs 1,250.00")).toBeInTheDocument();
+    const table = await screen.findByRole("table", { name: "Customers" });
+    expect(await within(table).findByText("077 123 4567")).toBeInTheDocument();
+    expect(within(table).getByText("Rs 1,250.00")).toBeInTheDocument();
     expect(commands.customerList).toHaveBeenCalledWith(null, "spend");
     fireEvent.change(screen.getByLabelText("Search by phone or name"), { target: { value: "0771" } });
     await waitFor(() => expect(commands.customerList).toHaveBeenLastCalledWith("0771", "spend"));
