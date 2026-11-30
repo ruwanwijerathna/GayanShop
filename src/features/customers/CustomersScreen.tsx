@@ -7,6 +7,7 @@ import { useMemo, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { TopCustomersBar } from "@/components/charts/TopCustomersBar";
+import { SelectField } from "@/components/common/SelectField";
 import { DataTable } from "@/components/data-table/DataTable";
 import { ExportButton } from "@/components/export/ExportButton";
 import { PeriodPicker, periodFor } from "@/components/period/PeriodPicker";
@@ -391,25 +392,13 @@ function CustomerList({ onOpen }: { onOpen: (id: string) => void }) {
             onChange={(e) => setSearch(e.target.value)}
           />
         </div>
-        <div
-          className="inline-flex flex-wrap items-center gap-1 rounded-lg border border-border bg-muted/40 p-1"
-          role="group"
+        <SelectField
           aria-label={t("sortBy")}
-        >
-          {SORTS.map((s) => (
-            <Button
-              key={s}
-              type="button"
-              size="sm"
-              variant={sort === s ? "default" : "ghost"}
-              className={cn("h-8 px-3 text-xs font-medium", sort !== s && "text-muted-foreground")}
-              aria-pressed={sort === s}
-              onClick={() => setSort(s)}
-            >
-              {t(`sorts.${s}`)}
-            </Button>
-          ))}
-        </div>
+          value={sort}
+          onValueChange={(v) => setSort(v as CustomerSort)}
+          options={SORTS.map((s) => ({ value: s, label: t(`sorts.${s}`) }))}
+          className="h-10 w-auto min-w-44 rounded-xl"
+        />
       </div>
 
       <ErrorText error={list.error} />
@@ -452,7 +441,7 @@ function Analytics({ today }: { today: string }) {
             </p>
           )}
         </div>
-        <PeriodPicker value={period} onChange={setPeriod} today={today} />
+        <PeriodPicker value={period} onChange={setPeriod} today={today} variant="select" />
       </div>
 
       <ErrorText error={a.error} />
@@ -467,9 +456,7 @@ function Analytics({ today }: { today: string }) {
                 spend: c.spend,
               }))}
             />
-            {data.top.length === 0 ? (
-              <p className="text-sm text-muted-foreground">{t("empty")}</p>
-            ) : (
+            {data.top.length > 0 && (
               <table className="w-full text-left text-sm">
                 <thead className="border-b border-border/60 text-xs text-muted-foreground">
                   <tr>
@@ -494,21 +481,16 @@ function Analytics({ today }: { today: string }) {
           <div className="flex flex-col gap-3 rounded-lg border border-border/60 bg-background/40 p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-base font-semibold">{t("analytics.newVsReturning")}</h3>
-              <div className="inline-flex items-center gap-1 rounded-lg border border-border bg-muted/40 p-1">
-                {(["week", "month"] as const).map((g) => (
-                  <Button
-                    key={g}
-                    type="button"
-                    size="sm"
-                    variant={granularity === g ? "default" : "ghost"}
-                    className={cn("h-7 px-2.5 text-xs", granularity !== g && "text-muted-foreground")}
-                    aria-pressed={granularity === g}
-                    onClick={() => setGranularity(g)}
-                  >
-                    {t(`analytics.by.${g}`)}
-                  </Button>
-                ))}
-              </div>
+              <SelectField
+                aria-label={t("analytics.newVsReturning")}
+                value={granularity}
+                onValueChange={(v) => setGranularity(v as Granularity)}
+                options={(["week", "month"] as const).map((g) => ({
+                  value: g,
+                  label: t(`analytics.by.${g}`),
+                }))}
+                className="h-9 w-auto min-w-32 rounded-xl"
+              />
             </div>
             {data.trend.length === 0 ? (
               <p className="text-sm text-muted-foreground">{t("empty")}</p>

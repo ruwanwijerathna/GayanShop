@@ -1,10 +1,12 @@
 // Report period picker (doc §5.2): day, week, month, year, all time or a custom inclusive range. Rust
 // resolves the period against the store calendar (week start, business dates), so this only builds it.
 import { useTranslation } from "react-i18next";
+import { SelectField } from "@/components/common/SelectField";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { Period } from "@/db/bindings";
+import { cn } from "@/lib/utils";
 
 export type PeriodKind = Period["kind"];
 export const PERIOD_KINDS: PeriodKind[] = ["day", "week", "month", "year", "all_time", "custom"];
@@ -39,39 +41,54 @@ export function PeriodPicker({
   value,
   onChange,
   today,
+  variant = "buttons",
 }: {
   value: Period;
   onChange: (p: Period) => void;
   today: string;
+  variant?: "buttons" | "select";
 }) {
   const { t } = useTranslation();
   const setDate = (text: string, make: (d: string) => Period) => {
     if (DATE.test(text)) onChange(make(text));
   };
+  const compact = variant === "select";
+  const inputClass = compact ? "h-10 rounded-xl text-sm" : FIELD;
   return (
-    <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap gap-2" role="group" aria-label={t("period.label")}>
-        {PERIOD_KINDS.map((k) => (
-          <Button
-            key={k}
-            type="button"
-            size="pos"
-            variant={value.kind === k ? "default" : "outline"}
-            aria-pressed={value.kind === k}
-            onClick={() => onChange(periodFor(k, today))}
-          >
-            {t(`period.${k}`)}
-          </Button>
-        ))}
-      </div>
+    <div className={cn("flex gap-3", compact ? "flex-wrap items-center gap-2.5" : "flex-col")}>
+      {compact ? (
+        <SelectField
+          aria-label={t("period.label")}
+          value={value.kind}
+          onValueChange={(k) => onChange(periodFor(k as PeriodKind, today))}
+          options={PERIOD_KINDS.map((k) => ({ value: k, label: t(`period.${k}`) }))}
+          className="h-10 w-auto min-w-36 rounded-xl"
+        />
+      ) : (
+        <div className="flex flex-wrap gap-2" role="group" aria-label={t("period.label")}>
+          {PERIOD_KINDS.map((k) => (
+            <Button
+              key={k}
+              type="button"
+              size="pos"
+              variant={value.kind === k ? "default" : "outline"}
+              aria-pressed={value.kind === k}
+              onClick={() => onChange(periodFor(k, today))}
+            >
+              {t(`period.${k}`)}
+            </Button>
+          ))}
+        </div>
+      )}
       <div className="flex flex-wrap items-end gap-3">
         {value.kind === "day" && (
           <div className="flex flex-col gap-2">
-            <Label htmlFor="period-day">{t("period.date")}</Label>
+            {!compact && <Label htmlFor="period-day">{t("period.date")}</Label>}
             <Input
               id="period-day"
               type="date"
-              className={FIELD}
+              aria-label={t("period.date")}
+              className={inputClass}
               value={value.date}
               onChange={(e) => setDate(e.target.value, (date) => ({ kind: "day", date }))}
             />
@@ -79,11 +96,12 @@ export function PeriodPicker({
         )}
         {value.kind === "week" && (
           <div className="flex flex-col gap-2">
-            <Label htmlFor="period-week">{t("period.weekOf")}</Label>
+            {!compact && <Label htmlFor="period-week">{t("period.weekOf")}</Label>}
             <Input
               id="period-week"
               type="date"
-              className={FIELD}
+              aria-label={t("period.weekOf")}
+              className={inputClass}
               value={value.any_date}
               onChange={(e) => setDate(e.target.value, (any_date) => ({ kind: "week", any_date }))}
             />
@@ -91,11 +109,12 @@ export function PeriodPicker({
         )}
         {value.kind === "month" && (
           <div className="flex flex-col gap-2">
-            <Label htmlFor="period-month">{t("period.month")}</Label>
+            {!compact && <Label htmlFor="period-month">{t("period.month")}</Label>}
             <Input
               id="period-month"
               type="month"
-              className={FIELD}
+              aria-label={t("period.month")}
+              className={inputClass}
               value={`${value.year}-${String(value.month).padStart(2, "0")}`}
               onChange={(e) => {
                 if (/^\d{4}-\d{2}$/.test(e.target.value))
@@ -106,11 +125,12 @@ export function PeriodPicker({
         )}
         {value.kind === "year" && (
           <div className="flex flex-col gap-2">
-            <Label htmlFor="period-year">{t("period.year")}</Label>
+            {!compact && <Label htmlFor="period-year">{t("period.year")}</Label>}
             <Input
               id="period-year"
               inputMode="numeric"
-              className={FIELD}
+              aria-label={t("period.year")}
+              className={inputClass}
               value={String(value.year)}
               onChange={(e) => {
                 if (/^\d{4}$/.test(e.target.value))

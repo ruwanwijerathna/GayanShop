@@ -143,7 +143,8 @@ describe("CustomersScreen", () => {
     expect(commands.customerList).toHaveBeenCalledWith(null, "spend");
     fireEvent.change(screen.getByLabelText("Search by phone or name"), { target: { value: "0771" } });
     await waitFor(() => expect(commands.customerList).toHaveBeenLastCalledWith("0771", "spend"));
-    fireEvent.click(screen.getByRole("button", { name: "Last visit" }));
+    fireEvent.click(screen.getByRole("combobox", { name: "Sort by" }));
+    fireEvent.click(await screen.findByRole("option", { name: "Last visit" }));
     await waitFor(() => expect(commands.customerList).toHaveBeenLastCalledWith("0771", "last_visit"));
   });
 
@@ -195,7 +196,8 @@ describe("CustomersScreen", () => {
       "week",
       10,
     );
-    fireEvent.click(screen.getByRole("button", { name: "By month" }));
+    fireEvent.click(screen.getByRole("combobox", { name: "New and returning customers" }));
+    fireEvent.click(await screen.findByRole("option", { name: "By month" }));
     await waitFor(() =>
       expect(commands.customerAnalytics).toHaveBeenLastCalledWith(
         { kind: "month", year: 2026, month: 11 },
@@ -203,7 +205,8 @@ describe("CustomersScreen", () => {
         10,
       ),
     );
-    fireEvent.click(screen.getByRole("button", { name: "All time" }));
+    fireEvent.click(screen.getByRole("combobox", { name: "Period" }));
+    fireEvent.click(await screen.findByRole("option", { name: "All time" }));
     await waitFor(() =>
       expect(commands.customerAnalytics).toHaveBeenLastCalledWith({ kind: "all_time" }, "month", 10),
     );
