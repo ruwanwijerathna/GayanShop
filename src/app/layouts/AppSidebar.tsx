@@ -9,7 +9,6 @@ import {
   PanelLeft,
   ScrollText,
   Settings2,
-  ShieldCheck,
   ShoppingCart,
   Store,
   Users,
@@ -56,7 +55,6 @@ type NavTo =
   | "/products"
   | "/quick-sales"
   | "/reports"
-  | "/audit"
   | "/staff"
   | "/settings";
 
@@ -97,7 +95,6 @@ const GROUPS: NavGroup[] = [
     items: [
       { to: "/reports", label: "nav.reports", Icon: BarChart3, perm: ["REPORT_SALES"] },
       { to: "/staff", label: "nav.staff", Icon: Users, perm: ["USER_MANAGE"] },
-      { to: "/audit", label: "nav.audit", Icon: ShieldCheck, perm: ["AUDIT_VIEW"] },
     ],
   },
 ];

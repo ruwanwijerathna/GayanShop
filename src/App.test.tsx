@@ -125,7 +125,7 @@ describe("App routing", () => {
     expect(await screen.findByText("Healthy")).toBeInTheDocument();
   });
 
-  it("shows the audit log to the owner and applies the owner's language", async () => {
+  it("applies the owner's language and hides audit log from the sidebar", async () => {
     status.mockImplementation(() =>
       ok({
         initialized: true,
@@ -142,8 +142,8 @@ describe("App routing", () => {
       }),
     );
     renderWithProviders(<App />);
-    expect(await screen.findByRole("link", { name: /විගණන සටහන/ })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "කවුන්ටරයේ තත්ත්වය" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "කවුන්ටරයේ තත්ත්වය" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /විගණන සටහන/ })).not.toBeInTheDocument();
   });
 
   it("switches language live from Ctrl+Shift+L while logged in", async () => {
@@ -206,7 +206,7 @@ describe("App sidebar", () => {
     const groups: [string, string[]][] = [
       ["Sales & Counter", ["Counter", "POS Terminal", "Bills", "Cash", "Customers"]],
       ["Catalog & Stock", ["Products & Stock", "Unlisted Items"]],
-      ["Management & Reports", ["Reports", "Staff", "Audit log"]],
+      ["Management & Reports", ["Reports", "Staff"]],
     ];
     for (const [label, links] of groups) {
       const heading = await screen.findByText(label);
