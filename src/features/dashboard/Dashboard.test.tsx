@@ -63,7 +63,7 @@ beforeEach(() => {
 });
 
 describe("Dashboard", () => {
-  it("shows today against yesterday with the last 30 days and this year", async () => {
+  it("shows today against yesterday with the last 30 days sales trend and payment methods", async () => {
     renderWithProviders(<Dashboard />);
     const board = await screen.findByRole("region", { name: "Today" });
     expect(await within(board).findByText("Rs 10,000.00", { selector: "span" })).toBeInTheDocument();
@@ -76,12 +76,11 @@ describe("Dashboard", () => {
       "day",
       true,
     );
-    expect(commands.reportTrend).toHaveBeenCalledWith({ kind: "year", year: 2026 }, null, "month", false);
     await waitFor(() =>
       expect(within(board).getByRole("figure", { name: "Sales trend" })).toBeInTheDocument(),
     );
     expect(within(board).getByRole("figure", { name: "Payment methods" })).toBeInTheDocument();
-    expect(within(board).getByRole("figure", { name: "Revenue and expenses" })).toBeInTheDocument();
+    expect(within(board).queryByRole("figure", { name: "Revenue and expenses" })).not.toBeInTheDocument();
   });
 
   it("leaves out gross profit without cost permissions, and top customers without CUSTOMER_VIEW", async () => {

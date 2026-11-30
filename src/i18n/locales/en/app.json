@@ -24,10 +24,14 @@
   },
   "status": {
     "title": "Counter status",
+    "subtitle": "System health, database diagnostics, and today's store overview.",
     "version": "App version",
     "schema": "Database schema",
     "dataDir": "Data folder",
     "integrity": "Database health",
+    "quickCheck": "Integrity check",
+    "pendingOrders": "Pending orders",
+    "unreversedVoids": "Unreversed voids",
     "healthy": "Healthy",
     "problems": "Needs attention"
   },
