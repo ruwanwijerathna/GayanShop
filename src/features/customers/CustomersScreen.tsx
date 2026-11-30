@@ -2,14 +2,15 @@
 // last visit or name), the profile (totals, average basket, top products and categories, name and note),
 // purchase history with receipt drill-down, PDPA erasure, and analytics for any §5 period — all in one page.
 import type { ColumnDef } from "@tanstack/react-table";
-import { Eraser, Save, Search, Users } from "lucide-react";
+import { Eraser, MoreVertical, Save, Search } from "lucide-react";
 import { useMemo, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
+import { Can } from "@/components/auth/Can";
 import { TopCustomersBar } from "@/components/charts/TopCustomersBar";
 import { SelectField } from "@/components/common/SelectField";
 import { DataTable } from "@/components/data-table/DataTable";
-import { ExportButton } from "@/components/export/ExportButton";
+import { ExportMenuItem } from "@/components/export/ExportButton";
 import { PeriodPicker, periodFor } from "@/components/period/PeriodPicker";
 import { ReceiptDialog } from "@/components/receipt/ReceiptDialog";
 import { Button } from "@/components/ui/button";
@@ -21,6 +22,11 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -522,20 +528,34 @@ function Analytics({ today }: { today: string }) {
 }
 
 export function CustomersScreen() {
-  const { t } = useTranslation("customers");
+  const { t } = useTranslation(["customers", "common"]);
   const [open, setOpen] = useState<string | null>(null);
   const today = useBusinessToday();
   return (
     <section className="flex flex-col gap-6">
-      <header className="flex flex-wrap items-start justify-between gap-4">
+      <header className="flex items-start justify-between gap-4">
         <div className="flex min-w-0 flex-col gap-1">
-          <h1 className="flex items-center gap-2.5 text-2xl font-semibold tracking-tight sm:text-3xl">
-            <Users className="size-6 text-primary sm:size-7" aria-hidden />
-            {t("title")}
-          </h1>
+          <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{t("title")}</h1>
           <p className="text-sm text-muted-foreground">{t("subtitle")}</p>
         </div>
-        <ExportButton kind="customers" period={{ kind: "all_time" }} />
+        <Can perm="DATA_EXPORT">
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-pos"
+                className="rounded-xl data-[state=open]:bg-accent"
+                aria-label={t("title")}
+              >
+                <MoreVertical aria-hidden />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <ExportMenuItem kind="customers" period={{ kind: "all_time" }} />
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </Can>
       </header>
 
       <div className={cn("grid gap-5 items-start", open && "xl:grid-cols-[1fr_32rem]")}>
