@@ -1,5 +1,6 @@
 {
   "title": "Customers",
+  "subtitle": "Customer directory, purchase history, and spending analytics.",
   "tabs": {
     "list": "Customers",
     "analytics": "Analytics"

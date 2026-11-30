@@ -1,8 +1,8 @@
 // Customer back office (doc §3.8, CUSTOMER_VIEW): the list (search by phone or name; sort by spend, visits,
 // last visit or name), the profile (totals, average basket, top products and categories, name and note),
-// purchase history with receipt drill-down, PDPA erasure, and analytics for any §5 period.
+// purchase history with receipt drill-down, PDPA erasure, and analytics for any §5 period — all in one page.
 import type { ColumnDef } from "@tanstack/react-table";
-import { BarChart3, Eraser, Save, Users } from "lucide-react";
+import { Eraser, Save, Search, Users } from "lucide-react";
 import { useMemo, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -22,6 +22,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import type {
   CustomerProfile,
   CustomerRow,
@@ -44,13 +45,9 @@ import {
 } from "@/db/hooks";
 import { translateError } from "@/i18n";
 import { formatMoney } from "@/lib/money";
-import { PosTabsList, PosTabsTrigger } from "@/components/common/PosTabs";
-import { Tabs, TabsContent } from "@/components/ui/tabs";
-import { Textarea } from "@/components/ui/textarea";
+import { cn } from "@/lib/utils";
 
-const FIELD = "h-12 text-base";
 const SORTS: CustomerSort[] = ["spend", "visits", "last_visit", "name"];
-type Tab = "list" | "analytics";
 
 /** `7500` bp → `75.0%`. */
 export function formatBp(bp: number): string {
@@ -61,7 +58,7 @@ function ErrorText({ error }: { error: unknown }) {
   const { i18n } = useTranslation();
   if (!(error instanceof CommandError)) return null;
   return (
-    <p role="alert" className="text-base text-destructive">
+    <p role="alert" className="text-sm text-destructive">
       {translateError(i18n.t, error.error)}
     </p>
   );
@@ -106,13 +103,13 @@ function History({ customerId }: { customerId: string }) {
   );
   return (
     <section className="flex flex-col gap-2" aria-label={t("history.title")}>
-      <h3 className="text-lg font-semibold">{t("history.title")}</h3>
+      <h3 className="text-sm font-semibold">{t("history.title")}</h3>
       <DataTable<HistoryOrder>
         ariaLabel={t("history.title")}
         columns={columns}
         data={rows}
         getRowId={(r) => r.id}
-        height={288}
+        height={264}
         rowHeight={48}
         emptyLabel={pages.isLoading ? t("common:table.loading") : t("history.empty")}
         onRowActivate={(r) => setOpen(r.id)}
@@ -128,17 +125,19 @@ function History({ customerId }: { customerId: string }) {
 function TopList({ title, items, none }: { title: string; items: TopItem[]; none: string }) {
   const { t } = useTranslation("customers");
   return (
-    <div className="flex flex-col gap-1">
-      <h3 className="text-base font-semibold">{title}</h3>
+    <div className="flex flex-col gap-2 rounded-lg border border-border/60 bg-background/50 p-3.5">
+      <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{title}</h3>
       {items.length === 0 ? (
         <p className="text-sm text-muted-foreground">{t("profile.nothingYet")}</p>
       ) : (
-        <ul className="text-sm">
+        <ul className="divide-y divide-border/50 text-sm">
           {items.map((i) => (
-            <li key={i.id ?? "none"} className="flex gap-2">
-              <span className="flex-1">{i.name ?? none}</span>
-              <span className="font-mono">×{i.qty}</span>
-              <span className="w-28 text-right font-mono">{formatMoney(i.net)}</span>
+            <li key={i.id ?? "none"} className="flex items-center gap-2 py-1.5 first:pt-0 last:pb-0">
+              <span className="min-w-0 flex-1 truncate">{i.name ?? none}</span>
+              <span className="font-mono text-xs text-muted-foreground">×{i.qty}</span>
+              <span className="w-24 text-right font-mono font-medium tabular-nums">
+                {formatMoney(i.net)}
+              </span>
             </li>
           ))}
         </ul>
@@ -160,32 +159,38 @@ function EditForm({ profile }: { profile: CustomerProfile }) {
     );
   };
   return (
-    <form onSubmit={submit} className="flex flex-col gap-3" aria-label={t("profile.edit")}>
-      <div className="flex flex-col gap-2">
+    <form
+      onSubmit={submit}
+      className="flex flex-col gap-3 rounded-lg border border-border/60 bg-background/50 p-4"
+      aria-label={t("profile.edit")}
+    >
+      <div className="flex flex-col gap-1.5">
         <Label htmlFor="cust-name">{t("profile.name")}</Label>
         <Input
           id="cust-name"
-          className={FIELD}
+          className="h-10 text-base"
           maxLength={60}
           value={name}
           onChange={(e) => setName(e.target.value)}
         />
       </div>
-      <div className="flex flex-col gap-2">
+      <div className="flex flex-col gap-1.5">
         <Label htmlFor="cust-note">{t("profile.note")}</Label>
         <Textarea
           id="cust-note"
-          className="min-h-20 bg-background p-3 text-base md:text-base"
+          className="min-h-20 bg-background p-3 text-sm md:text-sm"
           maxLength={500}
           value={note}
           onChange={(e) => setNote(e.target.value)}
         />
       </div>
       <ErrorText error={update.error} />
-      <Button type="submit" size="pos" disabled={update.isPending} className="self-start">
-        <Save aria-hidden />
-        {t("common:actions.save")}
-      </Button>
+      <div className="flex justify-end">
+        <Button type="submit" size="sm" disabled={update.isPending} className="gap-1.5">
+          <Save className="size-4" aria-hidden />
+          {t("common:actions.save")}
+        </Button>
+      </div>
     </form>
   );
 }
@@ -196,8 +201,8 @@ function EraseButton({ id, onErased }: { id: string; onErased: () => void }) {
   const [confirm, setConfirm] = useState(false);
   return (
     <>
-      <Button type="button" size="pos" variant="destructive" onClick={() => setConfirm(true)}>
-        <Eraser aria-hidden />
+      <Button type="button" size="sm" variant="destructive" className="gap-1.5" onClick={() => setConfirm(true)}>
+        <Eraser className="size-4" aria-hidden />
         {t("erase.action")}
       </Button>
       {confirm && (
@@ -248,32 +253,53 @@ function Profile({ id, onClose }: { id: string; onClose: () => void }) {
   const profile = useCustomerProfile(id);
   const p = profile.data;
   return (
-    <section className="flex flex-col gap-4 rounded-lg border p-4" aria-label={t("profile.title")}>
+    <section
+      className="flex flex-col gap-4 rounded-xl border border-border bg-card p-5 shadow-sm"
+      aria-label={t("profile.title")}
+    >
       <ErrorText error={profile.error} />
       {p && (
         <>
-          <header className="flex flex-wrap items-start gap-2">
-            <div className="flex-1">
-              <h2 className="text-xl font-semibold">{p.customer.display_name ?? t("unnamed")}</h2>
-              <p className="font-mono text-base">{p.customer.phone_display ?? t("erased")}</p>
+          <header className="flex flex-wrap items-start justify-between gap-3 border-b border-border/60 pb-3">
+            <div className="min-w-0 flex-1">
+              <h2 className="truncate text-lg font-semibold">{p.customer.display_name ?? t("unnamed")}</h2>
+              <p className="font-mono text-sm text-muted-foreground">
+                {p.customer.phone_display ?? t("erased")}
+              </p>
             </div>
-            <Button type="button" size="pos" variant="outline" onClick={onClose}>
+            <Button type="button" size="sm" variant="outline" onClick={onClose}>
               {t("common:actions.close")}
             </Button>
           </header>
-          <dl className="grid grid-cols-2 gap-x-6 gap-y-1 text-sm">
-            <dt className="text-muted-foreground">{t("columns.visits")}</dt>
-            <dd className="font-mono">{p.customer.visit_count}</dd>
-            <dt className="text-muted-foreground">{t("columns.spend")}</dt>
-            <dd className="font-mono">{formatMoney(p.customer.total_spend)}</dd>
-            <dt className="text-muted-foreground">{t("columns.avg")}</dt>
-            <dd className="font-mono">{formatMoney(p.customer.avg_basket)}</dd>
-            <dt className="text-muted-foreground">{t("profile.firstVisit")}</dt>
-            <dd>{p.customer.first_visit_date ?? "—"}</dd>
-            <dt className="text-muted-foreground">{t("columns.lastVisit")}</dt>
-            <dd>{p.customer.last_visit_date ?? "—"}</dd>
+
+          <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+            <div className="rounded-lg border border-border/60 bg-background/50 p-3">
+              <dt className="text-xs text-muted-foreground">{t("columns.visits")}</dt>
+              <dd className="font-mono text-base font-semibold tabular-nums">{p.customer.visit_count}</dd>
+            </div>
+            <div className="rounded-lg border border-border/60 bg-background/50 p-3">
+              <dt className="text-xs text-muted-foreground">{t("columns.spend")}</dt>
+              <dd className="font-mono text-base font-semibold tabular-nums">
+                {formatMoney(p.customer.total_spend)}
+              </dd>
+            </div>
+            <div className="rounded-lg border border-border/60 bg-background/50 p-3">
+              <dt className="text-xs text-muted-foreground">{t("columns.avg")}</dt>
+              <dd className="font-mono text-base font-semibold tabular-nums">
+                {formatMoney(p.customer.avg_basket)}
+              </dd>
+            </div>
+            <div className="rounded-lg border border-border/60 bg-background/50 p-3">
+              <dt className="text-xs text-muted-foreground">{t("profile.firstVisit")}</dt>
+              <dd className="font-mono text-sm font-medium">{p.customer.first_visit_date ?? "—"}</dd>
+            </div>
+            <div className="rounded-lg border border-border/60 bg-background/50 p-3">
+              <dt className="text-xs text-muted-foreground">{t("columns.lastVisit")}</dt>
+              <dd className="font-mono text-sm font-medium">{p.customer.last_visit_date ?? "—"}</dd>
+            </div>
           </dl>
-          <div className="grid gap-4 sm:grid-cols-2">
+
+          <div className="grid gap-3 sm:grid-cols-2">
             <TopList title={t("profile.topProducts")} items={p.top_products} none={t("profile.quickSales")} />
             <TopList
               title={t("profile.topCategories")}
@@ -281,17 +307,22 @@ function Profile({ id, onClose }: { id: string; onClose: () => void }) {
               none={t("profile.uncategorised")}
             />
           </div>
+
           {p.erased_at === null ? (
-            <>
-              <EditForm key={`${p.customer.display_name}|${p.note}`} profile={p} />
-              <div>
-                <EraseButton id={p.customer.id} onErased={onClose} />
-              </div>
-            </>
+            <EditForm key={`${p.customer.display_name}|${p.note}`} profile={p} />
           ) : (
-            <p className="text-base">{t("erasedNote")}</p>
+            <p className="rounded-lg border border-border/60 bg-muted/40 p-3 text-sm text-muted-foreground">
+              {t("erasedNote")}
+            </p>
           )}
+
           <History customerId={p.customer.id} />
+
+          {p.erased_at === null && (
+            <div className="flex justify-end border-t border-border/60 pt-3">
+              <EraseButton id={p.customer.id} onErased={onClose} />
+            </div>
+          )}
         </>
       )}
     </section>
@@ -341,25 +372,37 @@ function CustomerList({ onOpen }: { onOpen: (id: string) => void }) {
     [t],
   );
   return (
-    <section className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-end gap-3">
-        <div className="flex min-w-64 flex-1 flex-col gap-2">
-          <Label htmlFor="cust-search">{t("search")}</Label>
+    <section className="flex flex-col gap-4 rounded-xl border border-border bg-card p-5 shadow-sm">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="relative min-w-64 flex-1 sm:max-w-sm">
+          <Search
+            aria-hidden
+            className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+          />
+          <Label htmlFor="cust-search" className="sr-only">
+            {t("search")}
+          </Label>
           <Input
             id="cust-search"
             type="search"
-            className={FIELD}
+            placeholder={t("search")}
+            className="h-10 pl-9 text-sm"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
         </div>
-        <div className="flex flex-wrap gap-2" role="group" aria-label={t("sortBy")}>
+        <div
+          className="inline-flex flex-wrap items-center gap-1 rounded-lg border border-border bg-muted/40 p-1"
+          role="group"
+          aria-label={t("sortBy")}
+        >
           {SORTS.map((s) => (
             <Button
               key={s}
               type="button"
-              size="pos"
-              variant={sort === s ? "default" : "outline"}
+              size="sm"
+              variant={sort === s ? "default" : "ghost"}
+              className={cn("h-8 px-3 text-xs font-medium", sort !== s && "text-muted-foreground")}
               aria-pressed={sort === s}
               onClick={() => setSort(s)}
             >
@@ -368,14 +411,16 @@ function CustomerList({ onOpen }: { onOpen: (id: string) => void }) {
           ))}
         </div>
       </div>
+
       <ErrorText error={list.error} />
-      {list.data?.truncated && <p className="text-sm text-muted-foreground">{t("truncated")}</p>}
+      {list.data?.truncated && <p className="text-xs text-muted-foreground">{t("truncated")}</p>}
+
       <DataTable<CustomerRow>
         ariaLabel={t("title")}
         columns={columns}
         data={rows}
         getRowId={(r) => r.id}
-        height={480}
+        height={420}
         emptyLabel={list.isLoading ? t("common:table.loading") : t("empty")}
         onRowActivate={(r) => onOpen(r.id)}
       />
@@ -390,60 +435,73 @@ function Analytics({ today }: { today: string }) {
   const a = useCustomerAnalytics(period, granularity);
   const data = a.data;
   return (
-    <section className="flex flex-col gap-4" aria-label={t("analytics.title")}>
-      <PeriodPicker value={period} onChange={setPeriod} today={today} />
+    <section
+      className="flex flex-col gap-5 rounded-xl border border-border bg-card p-5 shadow-sm"
+      aria-label={t("analytics.title")}
+    >
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/60 pb-4">
+        <div className="flex flex-col gap-1">
+          <h2 className="text-xl font-semibold tracking-tight">{t("analytics.title")}</h2>
+          {data && (
+            <p className="text-sm text-muted-foreground">
+              {t("analytics.attached", {
+                share: formatBp(data.attached_bp),
+                orders: data.customer_orders,
+                sales: data.sales_count,
+              })}
+            </p>
+          )}
+        </div>
+        <PeriodPicker value={period} onChange={setPeriod} today={today} />
+      </div>
+
       <ErrorText error={a.error} />
       {data && (
-        <>
-          <p className="text-lg">
-            {t("analytics.attached", {
-              share: formatBp(data.attached_bp),
-              orders: data.customer_orders,
-              sales: data.sales_count,
-            })}
-          </p>
-          <div className="grid gap-6 xl:grid-cols-2">
-            <div className="flex flex-col gap-2">
-              <TopCustomersBar
-                customers={data.top.map((c) => ({
-                  id: c.customer_id,
-                  label: c.display_name ?? c.phone_display ?? t("erased"),
-                  visits: c.visits,
-                  spend: c.spend,
-                }))}
-              />
-              {data.top.length === 0 ? (
-                <p className="text-muted-foreground">{t("empty")}</p>
-              ) : (
-                <table className="w-full text-left text-sm">
-                  <thead className="border-b">
-                    <tr>
-                      <th className="py-2">{t("columns.name")}</th>
-                      <th className="text-right">{t("columns.visits")}</th>
-                      <th className="text-right">{t("columns.spend")}</th>
+        <div className="grid gap-6 lg:grid-cols-2">
+          <div className="flex flex-col gap-3 rounded-lg border border-border/60 bg-background/40 p-4">
+            <TopCustomersBar
+              customers={data.top.map((c) => ({
+                id: c.customer_id,
+                label: c.display_name ?? c.phone_display ?? t("erased"),
+                visits: c.visits,
+                spend: c.spend,
+              }))}
+            />
+            {data.top.length === 0 ? (
+              <p className="text-sm text-muted-foreground">{t("empty")}</p>
+            ) : (
+              <table className="w-full text-left text-sm">
+                <thead className="border-b border-border/60 text-xs text-muted-foreground">
+                  <tr>
+                    <th className="py-2 font-medium">{t("columns.name")}</th>
+                    <th className="text-right font-medium">{t("columns.visits")}</th>
+                    <th className="text-right font-medium">{t("columns.spend")}</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border/40">
+                  {data.top.map((c) => (
+                    <tr key={c.customer_id} className="h-9">
+                      <td>{c.display_name ?? c.phone_display ?? t("erased")}</td>
+                      <td className="text-right font-mono tabular-nums">{c.visits}</td>
+                      <td className="text-right font-mono tabular-nums">{formatMoney(c.spend)}</td>
                     </tr>
-                  </thead>
-                  <tbody>
-                    {data.top.map((c) => (
-                      <tr key={c.customer_id} className="h-10 border-b">
-                        <td>{c.display_name ?? c.phone_display ?? t("erased")}</td>
-                        <td className="text-right font-mono">{c.visits}</td>
-                        <td className="text-right font-mono">{formatMoney(c.spend)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              )}
-            </div>
-            <div className="flex flex-col gap-2">
-              <div className="flex flex-wrap items-center gap-2">
-                <h3 className="flex-1 text-lg font-semibold">{t("analytics.newVsReturning")}</h3>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </div>
+
+          <div className="flex flex-col gap-3 rounded-lg border border-border/60 bg-background/40 p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-base font-semibold">{t("analytics.newVsReturning")}</h3>
+              <div className="inline-flex items-center gap-1 rounded-lg border border-border bg-muted/40 p-1">
                 {(["week", "month"] as const).map((g) => (
                   <Button
                     key={g}
                     type="button"
-                    size="pos"
-                    variant={granularity === g ? "default" : "outline"}
+                    size="sm"
+                    variant={granularity === g ? "default" : "ghost"}
+                    className={cn("h-7 px-2.5 text-xs", granularity !== g && "text-muted-foreground")}
                     aria-pressed={granularity === g}
                     onClick={() => setGranularity(g)}
                   >
@@ -451,31 +509,31 @@ function Analytics({ today }: { today: string }) {
                   </Button>
                 ))}
               </div>
-              {data.trend.length === 0 ? (
-                <p className="text-muted-foreground">{t("empty")}</p>
-              ) : (
-                <table className="w-full text-left text-sm">
-                  <thead className="border-b">
-                    <tr>
-                      <th className="py-2">{t(`analytics.bucket.${granularity}`)}</th>
-                      <th className="text-right">{t("analytics.new")}</th>
-                      <th className="text-right">{t("analytics.returning")}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {data.trend.map((b) => (
-                      <tr key={b.bucket} className="h-10 border-b">
-                        <td className="font-mono">{b.bucket}</td>
-                        <td className="text-right font-mono">{b.new_customers}</td>
-                        <td className="text-right font-mono">{b.returning_customers}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              )}
             </div>
+            {data.trend.length === 0 ? (
+              <p className="text-sm text-muted-foreground">{t("empty")}</p>
+            ) : (
+              <table className="w-full text-left text-sm">
+                <thead className="border-b border-border/60 text-xs text-muted-foreground">
+                  <tr>
+                    <th className="py-2 font-medium">{t(`analytics.bucket.${granularity}`)}</th>
+                    <th className="text-right font-medium">{t("analytics.new")}</th>
+                    <th className="text-right font-medium">{t("analytics.returning")}</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border/40">
+                  {data.trend.map((b) => (
+                    <tr key={b.bucket} className="h-9">
+                      <td className="font-mono text-xs">{b.bucket}</td>
+                      <td className="text-right font-mono tabular-nums">{b.new_customers}</td>
+                      <td className="text-right font-mono tabular-nums">{b.returning_customers}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
           </div>
-        </>
+        </div>
       )}
     </section>
   );
@@ -483,39 +541,27 @@ function Analytics({ today }: { today: string }) {
 
 export function CustomersScreen() {
   const { t } = useTranslation("customers");
-  const [tab, setTab] = useState<Tab>("list");
   const [open, setOpen] = useState<string | null>(null);
   const today = useBusinessToday();
   return (
-    <Tabs
-      value={tab}
-      onValueChange={(v) => setTab(v === "analytics" ? "analytics" : "list")}
-      className="flex flex-col gap-4"
-      asChild
-    >
-      <section>
-        <header className="flex flex-wrap items-center gap-3">
-          <h1 className="flex-1 text-2xl font-semibold">{t("title")}</h1>
-          <ExportButton kind="customers" period={{ kind: "all_time" }} />
-          <PosTabsList aria-label={t("title")}>
-            <PosTabsTrigger value="list">
-              <Users aria-hidden />
-              {t("tabs.list")}
-            </PosTabsTrigger>
-            <PosTabsTrigger value="analytics">
-              <BarChart3 aria-hidden />
-              {t("tabs.analytics")}
-            </PosTabsTrigger>
-          </PosTabsList>
-        </header>
-        <TabsContent value="list">
-          <div className="grid gap-4 xl:grid-cols-[1fr_32rem]">
-            <CustomerList onOpen={setOpen} />
-            {open && <Profile key={open} id={open} onClose={() => setOpen(null)} />}
-          </div>
-        </TabsContent>
-        <TabsContent value="analytics">{today.data && <Analytics today={today.data} />}</TabsContent>
-      </section>
-    </Tabs>
+    <section className="flex flex-col gap-6">
+      <header className="flex flex-wrap items-start justify-between gap-4">
+        <div className="flex min-w-0 flex-col gap-1">
+          <h1 className="flex items-center gap-2.5 text-2xl font-semibold tracking-tight sm:text-3xl">
+            <Users className="size-6 text-primary sm:size-7" aria-hidden />
+            {t("title")}
+          </h1>
+          <p className="text-sm text-muted-foreground">{t("subtitle")}</p>
+        </div>
+        <ExportButton kind="customers" period={{ kind: "all_time" }} />
+      </header>
+
+      <div className={cn("grid gap-5 items-start", open && "xl:grid-cols-[1fr_32rem]")}>
+        <CustomerList onOpen={setOpen} />
+        {open && <Profile key={open} id={open} onClose={() => setOpen(null)} />}
+      </div>
+
+      {today.data && <Analytics today={today.data} />}
+    </section>
   );
 }
