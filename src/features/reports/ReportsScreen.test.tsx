@@ -147,7 +147,8 @@ describe("ReportsScreen", () => {
     expect(await within(salesBy).findByText("Bucket")).toBeInTheDocument();
     expect(within(salesBy).getByText("Quick sales")).toBeInTheDocument();
     expect(within(salesBy).getByText("Rs 2,800.00")).toBeInTheDocument();
-    fireEvent.click(within(salesBy).getByRole("button", { name: "Category" }));
+    fireEvent.click(within(salesBy).getByRole("combobox", { name: "Sales by" }));
+    fireEvent.click(await screen.findByRole("option", { name: "Category" }));
     await waitFor(() =>
       expect(commands.reportSalesBy).toHaveBeenLastCalledWith(
         { kind: "day", date: "2026-11-08" },
@@ -172,7 +173,8 @@ describe("ReportsScreen", () => {
       ),
     );
     expect(screen.getByText(/stay store-wide/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "All time" }));
+    fireEvent.click(screen.getByRole("combobox", { name: "Period" }));
+    fireEvent.click(await screen.findByRole("option", { name: "All time" }));
     await waitFor(() =>
       expect(commands.reportSummary).toHaveBeenLastCalledWith({ kind: "all_time" }, "d2", false),
     );
@@ -200,7 +202,8 @@ describe("ReportsScreen", () => {
     await screen.findByRole("table", { name: "Profit and loss" });
     expect(screen.queryByRole("figure", { name: "Sales trend" })).not.toBeInTheDocument();
     expect(await screen.findByRole("figure", { name: "Payment methods" })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Week" }));
+    fireEvent.click(screen.getByRole("combobox", { name: "Period" }));
+    fireEvent.click(await screen.findByRole("option", { name: "Week" }));
     const trend = await screen.findByRole("figure", { name: "Sales trend" });
     expect(within(trend).getByText("Rs 300.00")).toBeInTheDocument();
     expect(screen.getByRole("figure", { name: "Revenue and expenses" })).toBeInTheDocument();

@@ -1,21 +1,48 @@
 // Reports (doc §5, REPORT_SALES): any §5.2 period, a counter filter and the previous equivalent period for
 // comparison. The §5.1 metrics (P&L lines need REPORT_FINANCIAL + VIEW_COST; Rust leaves them empty
-// otherwise), payments by method, sales by product / category / batch, and voids by reason and approver.
-// Charts (doc §1.4): sales trend with the previous period, revenue vs expenses, payment methods and batch
-// sell-through.
-import { useState } from "react";
+// otherwise), payments by method, sales by product / category, and voids by reason and approver.
+// Charts (doc §1.4): sales trend with the previous period, revenue vs expenses, and payment methods.
+import {
+  flexRender,
+  getCoreRowModel,
+  getFilteredRowModel,
+  getPaginationRowModel,
+  getSortedRowModel,
+  useReactTable,
+  type ColumnDef,
+  type SortingState,
+  type VisibilityState,
+} from "@tanstack/react-table";
+import { MoreVertical, Search } from "lucide-react";
+import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { Can } from "@/components/auth/Can";
 import { PaymentDonut } from "@/components/charts/PaymentDonut";
 import { RevenueExpenseBar } from "@/components/charts/RevenueExpenseBar";
 import { SalesTrendArea } from "@/components/charts/SalesTrendArea";
-import { ExportButton } from "@/components/export/ExportButton";
+import { SelectField } from "@/components/common/SelectField";
+import { DataTableColumnHeader } from "@/components/data-table/DataTableColumnHeader";
+import { DataTablePagination } from "@/components/data-table/DataTablePagination";
+import { DataTableViewOptions } from "@/components/data-table/DataTableViewOptions";
+import { ExportMenuItem } from "@/components/export/ExportButton";
 import { PeriodPicker, periodFor } from "@/components/period/PeriodPicker";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type {
   FinancialSummary_Serialize as FinancialSummary,
   Granularity,
   Period,
+  SalesByRow_Serialize as SalesByRow,
   SalesDimension,
 } from "@/db/bindings";
 import { CommandError } from "@/db/client";
@@ -30,8 +57,6 @@ import {
 import { translateError } from "@/i18n";
 import { formatMoney } from "@/lib/money";
 import { cn } from "@/lib/utils";
-import { SelectField } from "@/components/common/SelectField";
-import { Checkbox } from "@/components/ui/checkbox";
 
 const DIMENSIONS: SalesDimension[] = ["product", "category"];
 
@@ -87,50 +112,60 @@ function Pnl({ current, previous }: { current: FinancialSummary; previous: Finan
   const { t } = useTranslation("reports");
   const lines = LINES.filter((l) => l.get(current) !== null);
   return (
-    <table className="w-full text-left text-base" aria-label={t("pnl.title")}>
-      <thead className="border-b text-sm">
+    <table className="w-full text-left text-sm" aria-label={t("pnl.title")}>
+      <thead className="border-b border-border/60 text-xs uppercase tracking-wide text-muted-foreground">
         <tr>
-          <th className="py-2">{t("pnl.metric")}</th>
-          <th className="text-right">{t("pnl.current")}</th>
-          {previous && <th className="text-right">{t("pnl.previous")}</th>}
-          {previous && <th className="text-right">{t("pnl.change")}</th>}
+          <th className="py-2.5 font-medium">{t("pnl.metric")}</th>
+          <th className="text-right font-medium">{t("pnl.current")}</th>
+          {previous && <th className="text-right font-medium">{t("pnl.previous")}</th>}
+          {previous && <th className="text-right font-medium">{t("pnl.change")}</th>}
         </tr>
       </thead>
-      <tbody>
+      <tbody className="divide-y divide-border/50">
         {lines.map((l) => {
           const cur = l.get(current);
           const prev = previous ? l.get(previous) : null;
           const change = cur !== null && prev !== null ? changeBp(cur, prev) : null;
           return (
-            <tr key={l.key} className={cn("h-11 border-b", l.strong && "font-semibold")}>
+            <tr key={l.key} className={cn("h-10", l.strong && "font-semibold")}>
               <td>{t(`metrics.${l.key}`)}</td>
-              <td className="text-right font-mono">{fmt(cur, l.money)}</td>
+              <td className="text-right font-mono tabular-nums">{fmt(cur, l.money)}</td>
               {previous && (
-                <td className="text-right font-mono text-muted-foreground">{fmt(prev, l.money)}</td>
+                <td className="text-right font-mono tabular-nums text-muted-foreground">
+                  {fmt(prev, l.money)}
+                </td>
               )}
               {previous && (
-                <td className="text-right font-mono">{change === null ? "—" : formatBp(change)}</td>
+                <td
+                  className={cn(
+                    "text-right font-mono tabular-nums",
+                    change !== null && change < 0 && "text-destructive",
+                    change !== null && change > 0 && "text-success-foreground",
+                  )}
+                >
+                  {change === null ? "—" : formatBp(change)}
+                </td>
               )}
             </tr>
           );
         })}
         {current.gross_margin_bp !== null && (
-          <tr className="h-11 border-b">
+          <tr className="h-10">
             <td>{t("metrics.gross_margin")}</td>
-            <td className="text-right font-mono">{formatBp(current.gross_margin_bp)}</td>
+            <td className="text-right font-mono tabular-nums">{formatBp(current.gross_margin_bp)}</td>
             {previous && (
-              <td className="text-right font-mono text-muted-foreground">
+              <td className="text-right font-mono tabular-nums text-muted-foreground">
                 {previous.gross_margin_bp === null ? "—" : formatBp(previous.gross_margin_bp)}
               </td>
             )}
             {previous && <td />}
           </tr>
         )}
-        <tr className="h-11 border-b">
+        <tr className="h-10">
           <td>{t("metrics.customer_attached")}</td>
-          <td className="text-right font-mono">{formatBp(current.customer_attached_bp)}</td>
+          <td className="text-right font-mono tabular-nums">{formatBp(current.customer_attached_bp)}</td>
           {previous && (
-            <td className="text-right font-mono text-muted-foreground">
+            <td className="text-right font-mono tabular-nums text-muted-foreground">
               {formatBp(previous.customer_attached_bp)}
             </td>
           )}
@@ -144,51 +179,179 @@ function Pnl({ current, previous }: { current: FinancialSummary; previous: Finan
 function SalesBy({ period, deviceId }: { period: Period; deviceId: string | null }) {
   const { t } = useTranslation("reports");
   const [dimension, setDimension] = useState<SalesDimension>("product");
-  const rows = useReportSalesBy(period, deviceId, dimension);
+  const [search, setSearch] = useState("");
+  const [sorting, setSorting] = useState<SortingState>([]);
+  const [columnVisibility, setColumnVisibility] = useState<VisibilityState>({});
+  const rowsQuery = useReportSalesBy(period, deviceId, dimension);
+  const rows = rowsQuery.data ?? [];
   const none = t(`salesBy.none.${dimension}`);
+  const hasCost = useMemo(() => rows.some((r) => r.cost !== null), [rows]);
+
+  const columns = useMemo<ColumnDef<SalesByRow>[]>(() => {
+    const base: ColumnDef<SalesByRow>[] = [
+      {
+        id: "label",
+        header: ({ column }) => (
+          <DataTableColumnHeader column={column} title={t(`salesBy.by.${dimension}`)} />
+        ),
+        accessorFn: (r) => r.label ?? none,
+        cell: ({ row }) => (
+          <span className="font-medium">{row.original.label ?? none}</span>
+        ),
+      },
+      {
+        id: "qty",
+        header: ({ column }) => (
+          <DataTableColumnHeader column={column} title={t("salesBy.qty")} className="justify-end" />
+        ),
+        accessorFn: (r) => r.qty,
+        cell: ({ row }) => (
+          <span className="block text-right font-mono tabular-nums">{row.original.qty}</span>
+        ),
+      },
+      {
+        id: "net",
+        header: ({ column }) => (
+          <DataTableColumnHeader column={column} title={t("salesBy.net")} className="justify-end" />
+        ),
+        accessorFn: (r) => r.net,
+        cell: ({ row }) => (
+          <span className="block text-right font-mono font-medium tabular-nums">
+            {formatMoney(row.original.net)}
+          </span>
+        ),
+      },
+    ];
+    if (hasCost) {
+      base.push({
+        id: "profit",
+        header: ({ column }) => (
+          <DataTableColumnHeader column={column} title={t("salesBy.profit")} className="justify-end" />
+        ),
+        accessorFn: (r) => (r.cost === null ? null : r.net - r.cost),
+        cell: ({ row }) => (
+          <span className="block text-right font-mono tabular-nums">
+            {row.original.cost === null ? "—" : formatMoney(row.original.net - row.original.cost)}
+          </span>
+        ),
+      });
+    }
+    return base;
+  }, [t, dimension, none, hasCost]);
+
+  const table = useReactTable({
+    data: rows,
+    columns,
+    state: { sorting, columnVisibility, globalFilter: search },
+    onSortingChange: setSorting,
+    onColumnVisibilityChange: setColumnVisibility,
+    onGlobalFilterChange: setSearch,
+    globalFilterFn: (row, _colId, filterValue) => {
+      const q = String(filterValue ?? "").trim().toLowerCase();
+      if (!q) return true;
+      return (row.original.label ?? none).toLowerCase().includes(q);
+    },
+    getRowId: (r) => r.id ?? "none",
+    getCoreRowModel: getCoreRowModel(),
+    getFilteredRowModel: getFilteredRowModel(),
+    getSortedRowModel: getSortedRowModel(),
+    getPaginationRowModel: getPaginationRowModel(),
+    initialState: { pagination: { pageSize: 20 } },
+  });
+
   return (
-    <section className="flex flex-col gap-3" aria-label={t("salesBy.title")}>
-      <div className="flex flex-wrap items-center gap-2">
-        <h2 className="flex-1 text-xl font-semibold">{t("salesBy.title")}</h2>
-        {DIMENSIONS.map((d) => (
-          <Button
-            key={d}
-            type="button"
-            size="pos"
-            variant={dimension === d ? "default" : "outline"}
-            aria-pressed={dimension === d}
-            onClick={() => setDimension(d)}
-          >
-            {t(`salesBy.by.${d}`)}
-          </Button>
-        ))}
-      </div>
-      <ErrorText error={rows.error} />
-      {rows.data && rows.data.length === 0 && <p className="text-muted-foreground">{t("empty")}</p>}
-      {rows.data && rows.data.length > 0 && (
-        <table className="w-full text-left text-sm">
-          <thead className="border-b">
-            <tr>
-              <th className="py-2">{t(`salesBy.by.${dimension}`)}</th>
-              <th className="text-right">{t("salesBy.qty")}</th>
-              <th className="text-right">{t("salesBy.net")}</th>
-              {rows.data.some((r) => r.cost !== null) && (
-                <th className="text-right">{t("salesBy.profit")}</th>
+    <section aria-label={t("salesBy.title")}>
+      <Card className="gap-0 overflow-hidden py-0 shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/60 p-4">
+          <h2 className="text-lg font-semibold">{t("salesBy.title")}</h2>
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative min-w-52 sm:w-64">
+              <Search
+                aria-hidden
+                className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+              />
+              <Label htmlFor="sales-by-search" className="sr-only">
+                {t("salesBy.searchPlaceholder")}
+              </Label>
+              <Input
+                id="sales-by-search"
+                type="search"
+                placeholder={t("salesBy.searchPlaceholder")}
+                className="h-12 rounded-xl pl-9 text-base"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+            </div>
+            <SelectField
+              aria-label={t("salesBy.title")}
+              value={dimension}
+              onValueChange={(v) => setDimension(v as SalesDimension)}
+              options={DIMENSIONS.map((d) => ({ value: d, label: t(`salesBy.by.${d}`) }))}
+              className="w-auto min-w-36 rounded-xl"
+            />
+            <DataTableViewOptions
+              table={table}
+              labels={{
+                label: t(`salesBy.by.${dimension}`),
+                qty: t("salesBy.qty"),
+                net: t("salesBy.net"),
+                profit: t("salesBy.profit"),
+              }}
+            />
+          </div>
+        </div>
+
+        <ErrorText error={rowsQuery.error} />
+
+        <div className="overflow-x-auto">
+          <Table aria-label={t("salesBy.title")}>
+            <TableHeader className="bg-muted/40">
+              {table.getHeaderGroups().map((hg) => (
+                <TableRow key={hg.id}>
+                  {hg.headers.map((header) => (
+                    <TableHead key={header.id} className="px-4 py-2">
+                      {header.isPlaceholder
+                        ? null
+                        : flexRender(header.column.columnDef.header, header.getContext())}
+                    </TableHead>
+                  ))}
+                </TableRow>
+              ))}
+            </TableHeader>
+            <TableBody>
+              {rowsQuery.isLoading ? (
+                Array.from({ length: 5 }).map((_, i) => (
+                  <TableRow key={i}>
+                    {columns.map((c) => (
+                      <TableCell key={c.id} className="px-4 py-3">
+                        <Skeleton className="h-5 w-full" />
+                      </TableCell>
+                    ))}
+                  </TableRow>
+                ))
+              ) : table.getRowModel().rows.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={columns.length} className="h-24 text-center text-muted-foreground">
+                    {t("empty")}
+                  </TableCell>
+                </TableRow>
+              ) : (
+                table.getRowModel().rows.map((row) => (
+                  <TableRow key={row.id}>
+                    {row.getVisibleCells().map((cell) => (
+                      <TableCell key={cell.id} className="px-4 py-3">
+                        {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                      </TableCell>
+                    ))}
+                  </TableRow>
+                ))
               )}
-            </tr>
-          </thead>
-          <tbody>
-            {rows.data.map((r) => (
-              <tr key={r.id ?? "none"} className="h-10 border-b">
-                <td>{r.label ?? none}</td>
-                <td className="text-right font-mono">{r.qty}</td>
-                <td className="text-right font-mono">{formatMoney(r.net)}</td>
-                {r.cost !== null && <td className="text-right font-mono">{formatMoney(r.net - r.cost)}</td>}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
+            </TableBody>
+          </Table>
+        </div>
+
+        <DataTablePagination table={table} />
+      </Card>
     </section>
   );
 }
@@ -198,49 +361,58 @@ function Voids({ period, deviceId }: { period: Period; deviceId: string | null }
   const v = useReportVoids(period, deviceId);
   if (!v.data) return <ErrorText error={v.error} />;
   return (
-    <section className="flex flex-col gap-3" aria-label={t("voids.title")}>
-      <h2 className="text-xl font-semibold">{t("voids.title")}</h2>
-      <p className="text-base">
-        {t("voids.summary", { count: v.data.count, value: formatMoney(v.data.value) })}
-      </p>
+    <section
+      className="flex flex-col gap-3 rounded-xl border border-border bg-card p-5 shadow-sm"
+      aria-label={t("voids.title")}
+    >
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="text-lg font-semibold">{t("voids.title")}</h2>
+        <p className="text-sm text-muted-foreground">
+          {t("voids.summary", { count: v.data.count, value: formatMoney(v.data.value) })}
+        </p>
+      </div>
       {v.data.count > 0 && (
         <div className="grid gap-4 sm:grid-cols-2">
-          <table className="w-full text-left text-sm" aria-label={t("voids.byReason")}>
-            <thead className="border-b">
-              <tr>
-                <th className="py-2">{t("voids.byReason")}</th>
-                <th className="text-right">{t("voids.count")}</th>
-                <th className="text-right">{t("voids.value")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {v.data.by_reason.map((g) => (
-                <tr key={g.key} className="h-10 border-b">
-                  <td>{t(`voids.reasons.${g.key}`)}</td>
-                  <td className="text-right font-mono">{g.count}</td>
-                  <td className="text-right font-mono">{formatMoney(g.value)}</td>
+          <div className="rounded-lg border border-border/60 bg-background/40 p-3.5">
+            <table className="w-full text-left text-sm" aria-label={t("voids.byReason")}>
+              <thead className="border-b border-border/60 text-xs text-muted-foreground">
+                <tr>
+                  <th className="py-2 font-medium">{t("voids.byReason")}</th>
+                  <th className="text-right font-medium">{t("voids.count")}</th>
+                  <th className="text-right font-medium">{t("voids.value")}</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-          <table className="w-full text-left text-sm" aria-label={t("voids.byApprover")}>
-            <thead className="border-b">
-              <tr>
-                <th className="py-2">{t("voids.byApprover")}</th>
-                <th className="text-right">{t("voids.count")}</th>
-                <th className="text-right">{t("voids.value")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {v.data.by_approver.map((g) => (
-                <tr key={g.key} className="h-10 border-b">
-                  <td>{g.label ?? g.key}</td>
-                  <td className="text-right font-mono">{g.count}</td>
-                  <td className="text-right font-mono">{formatMoney(g.value)}</td>
+              </thead>
+              <tbody className="divide-y divide-border/40">
+                {v.data.by_reason.map((g) => (
+                  <tr key={g.key} className="h-9">
+                    <td>{t(`voids.reasons.${g.key}`)}</td>
+                    <td className="text-right font-mono tabular-nums">{g.count}</td>
+                    <td className="text-right font-mono tabular-nums">{formatMoney(g.value)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div className="rounded-lg border border-border/60 bg-background/40 p-3.5">
+            <table className="w-full text-left text-sm" aria-label={t("voids.byApprover")}>
+              <thead className="border-b border-border/60 text-xs text-muted-foreground">
+                <tr>
+                  <th className="py-2 font-medium">{t("voids.byApprover")}</th>
+                  <th className="text-right font-medium">{t("voids.count")}</th>
+                  <th className="text-right font-medium">{t("voids.value")}</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody className="divide-y divide-border/40">
+                {v.data.by_approver.map((g) => (
+                  <tr key={g.key} className="h-9">
+                    <td>{g.label ?? g.key}</td>
+                    <td className="text-right font-mono tabular-nums">{g.count}</td>
+                    <td className="text-right font-mono tabular-nums">{formatMoney(g.value)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
     </section>
@@ -279,14 +451,20 @@ function Charts({
   const granularity = trendGranularity(period);
   const trend = useReportTrend(period, deviceId, granularity ?? "day", compare && period.kind !== "all_time");
   return (
-    <div className="grid gap-6 xl:grid-cols-2">
+    <div className="grid gap-5 lg:grid-cols-2">
       {granularity && trend.data && (
         <>
-          <SalesTrendArea current={trend.data.current} previous={trend.data.previous} />
-          <RevenueExpenseBar points={trend.data.current} />
+          <div className="rounded-xl border border-border bg-card p-5 shadow-sm lg:col-span-2">
+            <SalesTrendArea current={trend.data.current} previous={trend.data.previous} />
+          </div>
+          <div className="rounded-xl border border-border bg-card p-5 shadow-sm">
+            <RevenueExpenseBar points={trend.data.current} />
+          </div>
         </>
       )}
-      <PaymentDonut payments={payments} />
+      <div className="rounded-xl border border-border bg-card p-5 shadow-sm">
+        <PaymentDonut payments={payments} />
+      </div>
     </div>
   );
 }
@@ -300,66 +478,101 @@ function Reports({ today }: { today: string }) {
   const summary = useReportSummary(period, deviceId || null, compare && period.kind !== "all_time");
   const s = summary.data;
   return (
-    <section className="flex flex-col gap-6">
-      <header className="flex flex-wrap items-center gap-3">
-        <h1 className="flex-1 text-2xl font-semibold">{t("title")}</h1>
-        <ExportButton kind="sales_by_product" period={period} />
-        <ExportButton kind="stock_movements" period={period} />
-      </header>
-      <PeriodPicker value={period} onChange={setPeriod} today={today} />
-      <div className="flex flex-wrap items-end gap-4">
-        <div className="flex min-w-48 flex-col gap-2">
-          <Label htmlFor="report-device">{t("counter")}</Label>
-          <SelectField
-            id="report-device"
-            value={deviceId}
-            onValueChange={setDeviceId}
-            options={[
-              { value: "", label: t("wholeStore") },
-              ...(devices.data ?? []).map((d) => ({ value: d.device_id, label: d.device_code })),
-            ]}
-          />
+    <section className="flex flex-col gap-5">
+      <header className="flex items-start justify-between gap-4">
+        <div className="flex min-w-0 flex-col gap-1">
+          <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{t("title")}</h1>
+          <p className="text-sm text-muted-foreground">{t("subtitle")}</p>
         </div>
-        <label className="flex min-h-12 items-center gap-3 text-base">
-          <Checkbox
-            className="size-6"
-            checked={compare}
-            disabled={period.kind === "all_time"}
-            onCheckedChange={(v) => setCompare(v === true)}
-          />
-          {t("compare")}
-        </label>
-      </div>
-      {deviceId !== "" && <p className="text-sm text-muted-foreground">{t("storeWideNote")}</p>}
+        <Can perm="DATA_EXPORT">
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-pos"
+                className="rounded-xl data-[state=open]:bg-accent"
+                aria-label={t("title")}
+              >
+                <MoreVertical aria-hidden />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <ExportMenuItem kind="sales_by_product" period={period} />
+              <ExportMenuItem kind="stock_movements" period={period} />
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </Can>
+      </header>
+
+      <Card className="gap-3 p-4 shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <PeriodPicker value={period} onChange={setPeriod} today={today} variant="select" />
+          <div className="flex flex-wrap items-center gap-3">
+            <SelectField
+              id="report-device"
+              aria-label={t("counter")}
+              value={deviceId}
+              onValueChange={setDeviceId}
+              options={[
+                { value: "", label: t("wholeStore") },
+                ...(devices.data ?? []).map((d) => ({ value: d.device_id, label: d.device_code })),
+              ]}
+              className="w-auto min-w-44 rounded-xl"
+            />
+            <label className="flex min-h-12 items-center gap-2.5 px-1 text-sm font-medium">
+              <Checkbox
+                className="size-5"
+                checked={compare}
+                disabled={period.kind === "all_time"}
+                onCheckedChange={(v) => setCompare(v === true)}
+              />
+              {t("compare")}
+            </label>
+          </div>
+        </div>
+        {deviceId !== "" && <p className="text-xs text-muted-foreground">{t("storeWideNote")}</p>}
+      </Card>
+
       <ErrorText error={summary.error} />
+
       {s && (
-        <div className="grid gap-6 xl:grid-cols-[1fr_24rem]">
-          <section className="flex flex-col gap-2" aria-label={t("pnl.title")}>
-            <h2 className="text-xl font-semibold">
-              {t("pnl.title")}{" "}
-              <span className="text-base font-normal text-muted-foreground">
+        <div className="grid gap-5 xl:grid-cols-[1fr_24rem]">
+          <section
+            className="flex flex-col gap-3 rounded-xl border border-border bg-card p-5 shadow-sm"
+            aria-label={t("pnl.title")}
+          >
+            <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-border/60 pb-3">
+              <h2 className="text-lg font-semibold">{t("pnl.title")}</h2>
+              <span className="rounded-full bg-muted px-3 py-0.5 font-mono text-xs text-muted-foreground">
                 {s.current.range.from ? `${s.current.range.from} – ${s.current.range.to}` : t("allTime")}
               </span>
-            </h2>
+            </div>
             <Pnl current={s.current} previous={s.previous} />
-            {s.current.cogs === null && <p className="text-sm text-muted-foreground">{t("noCosts")}</p>}
+            {s.current.cogs === null && <p className="text-xs text-muted-foreground">{t("noCosts")}</p>}
             {s.current.unknown_cost_net > 0 && s.current.cogs !== null && (
-              <p className="text-sm text-muted-foreground">{t("unknownCostNote")}</p>
+              <p className="text-xs text-muted-foreground">{t("unknownCostNote")}</p>
             )}
           </section>
-          <section className="flex flex-col gap-2" aria-label={t("payments.title")}>
-            <h2 className="text-xl font-semibold">{t("payments.title")}</h2>
+
+          <section
+            className="flex flex-col gap-3 rounded-xl border border-border bg-card p-5 shadow-sm"
+            aria-label={t("payments.title")}
+          >
+            <h2 className="border-b border-border/60 pb-3 text-lg font-semibold">{t("payments.title")}</h2>
             {s.current.payments.length === 0 ? (
-              <p className="text-muted-foreground">{t("empty")}</p>
+              <p className="text-sm text-muted-foreground">{t("empty")}</p>
             ) : (
-              <ul className="text-base">
+              <ul className="divide-y divide-border/50 text-sm">
                 {s.current.payments.map((p) => (
-                  <li key={p.method} className="flex h-10 items-center gap-2 border-b">
-                    <span className="flex-1">
+                  <li key={p.method} className="flex h-10 items-center gap-2">
+                    <span className="flex-1 font-medium">
                       {t(`payments.methods.${p.method}`, { defaultValue: p.method })}
                     </span>
-                    <span className="text-sm text-muted-foreground">×{p.count}</span>
-                    <span className="w-32 text-right font-mono">{formatMoney(p.amount)}</span>
+                    <span className="font-mono text-xs text-muted-foreground">×{p.count}</span>
+                    <span className="w-32 text-right font-mono font-medium tabular-nums">
+                      {formatMoney(p.amount)}
+                    </span>
                   </li>
                 ))}
               </ul>
@@ -367,6 +580,7 @@ function Reports({ today }: { today: string }) {
           </section>
         </div>
       )}
+
       {s && (
         <Charts period={period} deviceId={deviceId || null} compare={compare} payments={s.current.payments} />
       )}

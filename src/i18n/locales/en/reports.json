@@ -1,5 +1,6 @@
 {
   "title": "Reports",
+  "subtitle": "Financial summary, payment breakdown, product performance, and void analysis.",
   "counter": "Counter",
   "wholeStore": "Whole store",
   "compare": "Compare with the previous period",
@@ -58,7 +59,8 @@
     },
     "qty": "Units",
     "net": "Revenue",
-    "profit": "Gross profit"
+    "profit": "Gross profit",
+    "searchPlaceholder": "Search product or category…"
   },
   "voids": {
     "title": "Voids",
