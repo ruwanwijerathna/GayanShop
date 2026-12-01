@@ -69,99 +69,92 @@ const FUNCTION_ACTIONS: Exclude<PosAction, "phone">[] = [
   "cancel",
 ];
 
+function ShortcutRow({ keys, label }: { keys: React.ReactNode; label: string }) {
+  return (
+    <div className="flex items-center justify-between gap-4 py-2 first:pt-0 last:pb-0">
+      <dt className="text-sm text-foreground">{label}</dt>
+      <dd className="flex shrink-0 items-center gap-1">{keys}</dd>
+    </div>
+  );
+}
+
 /** F1: every till shortcut. */
 export function HelpDialog({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation("pos");
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-xl max-h-[85vh] overflow-y-auto">
-        <DialogHeader>
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-4xl">
+        <DialogHeader className="border-b border-border/60 pb-3">
           <DialogTitle>{t("help.title")}</DialogTitle>
           <DialogDescription className="sr-only">{t("help.title")}</DialogDescription>
         </DialogHeader>
 
-        <div className="flex flex-col gap-5 text-sm sm:text-base">
-          {/* Function keys */}
-          <section className="flex flex-col gap-2">
+        <div className="grid grid-cols-1 gap-4 pt-1 md:grid-cols-2">
+          {/* Left column: Function keys */}
+          <section className="flex flex-col gap-3 rounded-xl border border-border/60 bg-muted/20 p-4">
             <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
               {t("help.sectionFunction", { defaultValue: "Function Keys (press again to close)" })}
             </h3>
-            <dl className="grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-2">
+            <dl className="divide-y divide-border/40">
               {FUNCTION_ACTIONS.map((a) => (
-                <div key={a} className="contents">
-                  <dt>
-                    <Kbd>{SHORTCUT_LABELS[a]}</Kbd>
-                  </dt>
-                  <dd className="text-sm sm:text-base">{t(`help.keys.${a}`)}</dd>
-                </div>
+                <ShortcutRow
+                  key={a}
+                  keys={<Kbd>{SHORTCUT_LABELS[a]}</Kbd>}
+                  label={t(`help.keys.${a}`)}
+                />
               ))}
             </dl>
           </section>
 
-          {/* Cart & Navigation */}
-          <section className="flex flex-col gap-2">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-              {t("help.sectionCart", { defaultValue: "Cart Navigation & Actions" })}
-            </h3>
-            <dl className="grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-2">
-              <dt>
-                <div className="flex items-center gap-1">
-                  <Kbd>↑</Kbd>
-                  <Kbd>↓</Kbd>
-                </div>
-              </dt>
-              <dd className="text-sm sm:text-base">
-                {t("help.cartKeys.nav", {
-                  defaultValue: "Navigate cart items (or search results)",
-                })}
-              </dd>
+          {/* Right column: Cart Navigation & System */}
+          <div className="flex flex-col gap-4">
+            <section className="flex flex-col gap-3 rounded-xl border border-border/60 bg-muted/20 p-4">
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                {t("help.sectionCart", { defaultValue: "Cart Navigation & Actions" })}
+              </h3>
+              <dl className="divide-y divide-border/40">
+                <ShortcutRow
+                  keys={
+                    <>
+                      <Kbd>↑</Kbd>
+                      <Kbd>↓</Kbd>
+                    </>
+                  }
+                  label={t("help.cartKeys.nav", {
+                    defaultValue: "Navigate cart items (or search results)",
+                  })}
+                />
+                <ShortcutRow
+                  keys={<Kbd>Delete</Kbd>}
+                  label={t("help.cartKeys.delete", {
+                    defaultValue: "Remove selected item from cart",
+                  })}
+                />
+                <ShortcutRow
+                  keys={<Kbd>Ctrl+→</Kbd>}
+                  label={t("help.cartKeys.qtyIncrease", {
+                    defaultValue: "Increase selected item quantity (+1)",
+                  })}
+                />
+                <ShortcutRow
+                  keys={<Kbd>Ctrl+←</Kbd>}
+                  label={t("help.cartKeys.qtyDecrease", {
+                    defaultValue: "Decrease selected item quantity (-1)",
+                  })}
+                />
+              </dl>
+            </section>
 
-              <dt>
-                <Kbd>Delete</Kbd>
-              </dt>
-              <dd className="text-sm sm:text-base">
-                {t("help.cartKeys.delete", {
-                  defaultValue: "Remove selected item from cart",
-                })}
-              </dd>
-
-              <dt>
-                <Kbd>Ctrl+→</Kbd>
-              </dt>
-              <dd className="text-sm sm:text-base">
-                {t("help.cartKeys.qtyIncrease", {
-                  defaultValue: "Increase selected item quantity (+1)",
-                })}
-              </dd>
-
-              <dt>
-                <Kbd>Ctrl+←</Kbd>
-              </dt>
-              <dd className="text-sm sm:text-base">
-                {t("help.cartKeys.qtyDecrease", {
-                  defaultValue: "Decrease selected item quantity (-1)",
-                })}
-              </dd>
-            </dl>
-          </section>
-
-          {/* System */}
-          <section className="flex flex-col gap-2">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-              {t("help.sectionSystem", { defaultValue: "System" })}
-            </h3>
-            <dl className="grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-2">
-              <dt>
-                <Kbd>Ctrl+L</Kbd>
-              </dt>
-              <dd className="text-sm sm:text-base">{t("help.lock")}</dd>
-
-              <dt>
-                <Kbd>Ctrl+Shift+L</Kbd>
-              </dt>
-              <dd className="text-sm sm:text-base">{t("help.language")}</dd>
-            </dl>
-          </section>
+            <section className="flex flex-col gap-3 rounded-xl border border-border/60 bg-muted/20 p-4">
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                {t("help.sectionSystem", { defaultValue: "System" })}
+              </h3>
+              <dl className="divide-y divide-border/40">
+                <ShortcutRow keys={<Kbd>Ctrl+L</Kbd>} label={t("help.lock")} />
+                <ShortcutRow keys={<Kbd>Ctrl+Shift+L</Kbd>} label={t("help.language")} />
+              </dl>
+            </section>
+          </div>
         </div>
       </DialogContent>
     </Dialog>
