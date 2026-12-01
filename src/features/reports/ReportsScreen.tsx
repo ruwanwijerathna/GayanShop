@@ -217,7 +217,7 @@ function SalesBy({ period, deviceId }: { period: Period; deviceId: string | null
   const { t } = useTranslation("reports");
   const [dimension, setDimension] = useState<SalesDimension>("product");
   const [search, setSearch] = useState("");
-  const [sorting, setSorting] = useState<SortingState>([]);
+  const [sorting, setSorting] = useState<SortingState>([{ id: "qty", desc: true }]);
   const [columnVisibility, setColumnVisibility] = useState<VisibilityState>({});
   const rowsQuery = useReportSalesBy(period, deviceId, dimension);
   const rows = rowsQuery.data ?? EMPTY_SALES_BY;
