@@ -14,7 +14,9 @@
     "metric": "මිනුම",
     "current": "මෙම කාලය",
     "previous": "පෙර",
-    "change": "වෙනස"
+    "change": "වෙනස",
+    "showDetails": "වැඩි විස්තර",
+    "hideDetails": "විස්තර අඩු කරන්න"
   },
   "metrics": {
     "sales_count": "විකුණුම්",

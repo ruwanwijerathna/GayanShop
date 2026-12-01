@@ -14,7 +14,9 @@
     "metric": "Metric",
     "current": "This period",
     "previous": "Previous",
-    "change": "Change"
+    "change": "Change",
+    "showDetails": "More details",
+    "hideDetails": "Less details"
   },
   "metrics": {
     "sales_count": "Sales",

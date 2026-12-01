@@ -13,7 +13,7 @@ import {
   type SortingState,
   type VisibilityState,
 } from "@tanstack/react-table";
-import { MoreVertical, Search } from "lucide-react";
+import { ChevronDown, ChevronUp, MoreVertical, Search } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Can } from "@/components/auth/Can";
@@ -74,24 +74,30 @@ export function changeBp(current: number, previous: number): number | null {
   return Math.trunc(((current - previous) * 10_000) / Math.abs(previous));
 }
 
-type Line = { key: string; money: boolean; get: (s: FinancialSummary) => number | null; strong?: boolean };
+type Line = {
+  key: string;
+  money: boolean;
+  get: (s: FinancialSummary) => number | null;
+  strong?: boolean;
+  detail?: boolean;
+};
 
 const LINES: Line[] = [
   { key: "sales_count", money: false, get: (s) => s.sales_count },
   { key: "gross_sales", money: true, get: (s) => s.gross_sales },
   { key: "discounts", money: true, get: (s) => s.discounts },
   { key: "net_sales", money: true, get: (s) => s.net_sales, strong: true },
-  { key: "tax_collected", money: true, get: (s) => s.tax_collected },
   { key: "avg_basket", money: true, get: (s) => s.avg_basket },
   { key: "cogs", money: true, get: (s) => s.cogs },
   { key: "gross_profit", money: true, get: (s) => s.gross_profit, strong: true },
-  { key: "stock_write_offs", money: true, get: (s) => s.stock_write_offs },
-  { key: "operating_expenses", money: true, get: (s) => s.operating_expenses },
   { key: "net_profit", money: true, get: (s) => s.net_profit, strong: true },
-  { key: "quick_sale_net", money: true, get: (s) => s.quick_sale_net },
-  { key: "unknown_cost_net", money: true, get: (s) => s.unknown_cost_net },
-  { key: "void_count", money: false, get: (s) => s.void_count },
-  { key: "void_value", money: true, get: (s) => s.void_value },
+  { key: "tax_collected", money: true, get: (s) => s.tax_collected, detail: true },
+  { key: "stock_write_offs", money: true, get: (s) => s.stock_write_offs, detail: true },
+  { key: "operating_expenses", money: true, get: (s) => s.operating_expenses, detail: true },
+  { key: "quick_sale_net", money: true, get: (s) => s.quick_sale_net, detail: true },
+  { key: "unknown_cost_net", money: true, get: (s) => s.unknown_cost_net, detail: true },
+  { key: "void_count", money: false, get: (s) => s.void_count, detail: true },
+  { key: "void_value", money: true, get: (s) => s.void_value, detail: true },
 ];
 
 function ErrorText({ error }: { error: unknown }) {
@@ -109,9 +115,17 @@ function fmt(v: number | null, money: boolean): string {
   return money ? formatMoney(v) : String(v);
 }
 
-function Pnl({ current, previous }: { current: FinancialSummary; previous: FinancialSummary | null }) {
+function Pnl({
+  current,
+  previous,
+  showDetails,
+}: {
+  current: FinancialSummary;
+  previous: FinancialSummary | null;
+  showDetails: boolean;
+}) {
   const { t } = useTranslation("reports");
-  const lines = LINES.filter((l) => l.get(current) !== null);
+  const lines = LINES.filter((l) => l.get(current) !== null && (showDetails || !l.detail));
   return (
     <Table aria-label={t("pnl.title")}>
       <TableHeader className="bg-muted/40">
@@ -170,18 +184,20 @@ function Pnl({ current, previous }: { current: FinancialSummary; previous: Finan
             {previous && <TableCell className="px-4 py-2.5" />}
           </TableRow>
         )}
-        <TableRow>
-          <TableCell className="px-4 py-2.5">{t("metrics.customer_attached")}</TableCell>
-          <TableCell className="px-4 py-2.5 text-right font-mono tabular-nums">
-            {formatBp(current.customer_attached_bp)}
-          </TableCell>
-          {previous && (
-            <TableCell className="px-4 py-2.5 text-right font-mono tabular-nums text-muted-foreground">
-              {formatBp(previous.customer_attached_bp)}
+        {showDetails && (
+          <TableRow>
+            <TableCell className="px-4 py-2.5">{t("metrics.customer_attached")}</TableCell>
+            <TableCell className="px-4 py-2.5 text-right font-mono tabular-nums">
+              {formatBp(current.customer_attached_bp)}
             </TableCell>
-          )}
-          {previous && <TableCell className="px-4 py-2.5" />}
-        </TableRow>
+            {previous && (
+              <TableCell className="px-4 py-2.5 text-right font-mono tabular-nums text-muted-foreground">
+                {formatBp(previous.customer_attached_bp)}
+              </TableCell>
+            )}
+            {previous && <TableCell className="px-4 py-2.5" />}
+          </TableRow>
+        )}
       </TableBody>
     </Table>
   );
@@ -485,6 +501,7 @@ function Reports({ today }: { today: string }) {
   const [period, setPeriod] = useState<Period>(() => periodFor("day", today));
   const [deviceId, setDeviceId] = useState("");
   const [compare, setCompare] = useState(true);
+  const [showPnlDetails, setShowPnlDetails] = useState(false);
   const devices = useReportDevices();
   const summary = useReportSummary(period, deviceId || null, compare && period.kind !== "all_time");
   const s = summary.data;
@@ -548,17 +565,83 @@ function Reports({ today }: { today: string }) {
       <ErrorText error={summary.error} />
 
       {s && (
+        <dl className="grid grid-cols-2 gap-4 xl:grid-cols-4">
+          {(
+            [
+              { key: "net_sales", value: s.current.net_sales, prev: s.previous?.net_sales ?? null, money: true },
+              { key: "sales_count", value: s.current.sales_count, prev: s.previous?.sales_count ?? null, money: false },
+              { key: "avg_basket", value: s.current.avg_basket, prev: s.previous?.avg_basket ?? null, money: true },
+              ...(s.current.gross_profit !== null
+                ? [
+                    {
+                      key: "gross_profit",
+                      value: s.current.gross_profit,
+                      prev: s.previous?.gross_profit ?? null,
+                      money: true,
+                    },
+                  ]
+                : []),
+            ] as const
+          ).map((kpi) => {
+            const pct = kpi.prev !== null ? changeBp(kpi.value, kpi.prev) : null;
+            return (
+              <div key={kpi.key} className="flex flex-col gap-1 rounded-xl border border-border bg-card p-4 shadow-sm">
+                <dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                  {t(`dashboard.kpis.${kpi.key}`)}
+                </dt>
+                <dd className="font-mono text-2xl font-semibold tabular-nums">
+                  {kpi.money ? formatMoney(kpi.value) : kpi.value}
+                </dd>
+                {pct !== null && (
+                  <dd
+                    className={cn(
+                      "font-mono text-xs font-medium",
+                      pct < 0 ? "text-destructive" : "text-success-foreground",
+                    )}
+                  >
+                    {pct > 0 ? "+" : ""}
+                    {formatBp(pct)}
+                  </dd>
+                )}
+              </div>
+            );
+          })}
+        </dl>
+      )}
+
+      {s && (
         <div className="grid gap-5 items-start xl:grid-cols-[1fr_24rem]">
           <section aria-label={t("pnl.title")}>
             <Card className="gap-0 overflow-hidden py-0 shadow-sm">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 p-4">
-                <h2 className="text-lg font-semibold">{t("pnl.title")}</h2>
-                <span className="rounded-full bg-muted px-3 py-0.5 font-mono text-xs text-muted-foreground">
-                  {s.current.range.from ? `${s.current.range.from} – ${s.current.range.to}` : t("allTime")}
-                </span>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="text-lg font-semibold">{t("pnl.title")}</h2>
+                  <span className="rounded-full bg-muted px-3 py-0.5 font-mono text-xs text-muted-foreground">
+                    {s.current.range.from ? `${s.current.range.from} – ${s.current.range.to}` : t("allTime")}
+                  </span>
+                </div>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="h-8 gap-1 text-xs text-muted-foreground"
+                  onClick={() => setShowPnlDetails((v) => !v)}
+                >
+                  {showPnlDetails ? (
+                    <>
+                      <ChevronUp className="size-3.5" aria-hidden />
+                      {t("pnl.hideDetails")}
+                    </>
+                  ) : (
+                    <>
+                      <ChevronDown className="size-3.5" aria-hidden />
+                      {t("pnl.showDetails")}
+                    </>
+                  )}
+                </Button>
               </div>
               <div className="overflow-x-auto">
-                <Pnl current={s.current} previous={s.previous} />
+                <Pnl current={s.current} previous={s.previous} showDetails={showPnlDetails} />
               </div>
               {(s.current.cogs === null ||
                 (s.current.unknown_cost_net > 0 && s.current.cogs !== null)) && (
