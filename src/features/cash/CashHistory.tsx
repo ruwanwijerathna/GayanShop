@@ -42,6 +42,7 @@ import { ZReportView } from "./ZReportView";
 const FIELD = "h-12 text-base";
 const FILTER_FIELD = "w-auto min-w-40 rounded-xl";
 const PAGE_FETCH = 200;
+const EMPTY_HISTORY: Row[] = [];
 const SKELETON_ROWS = 6;
 const HIDEABLE = ["date", "counter", "cashier", "status", "float", "sales", "expected", "counted", "difference"] as const;
 
@@ -123,7 +124,7 @@ function History({ today }: { today: string }) {
   }, [range, from, to, deviceId, onlyDiff, today]);
 
   const history = useCashHistory(filter, PAGE_FETCH);
-  const rows = history.data?.rows ?? [];
+  const rows = history.data?.rows ?? EMPTY_HISTORY;
   const error = history.error instanceof CommandError ? translateError(i18n.t, history.error.error) : null;
   const locale = i18n.resolvedLanguage === "si" ? "si-LK" : "en-LK";
 

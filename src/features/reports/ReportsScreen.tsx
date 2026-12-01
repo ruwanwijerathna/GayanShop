@@ -59,6 +59,7 @@ import { formatMoney } from "@/lib/money";
 import { cn } from "@/lib/utils";
 
 const DIMENSIONS: SalesDimension[] = ["product", "category"];
+const EMPTY_SALES_BY: SalesByRow[] = [];
 
 /** `2_550` bp → `25.5%` (negative margins keep their sign). */
 export function formatBp(bp: number): string {
@@ -193,7 +194,7 @@ function SalesBy({ period, deviceId }: { period: Period; deviceId: string | null
   const [sorting, setSorting] = useState<SortingState>([]);
   const [columnVisibility, setColumnVisibility] = useState<VisibilityState>({});
   const rowsQuery = useReportSalesBy(period, deviceId, dimension);
-  const rows = rowsQuery.data ?? [];
+  const rows = rowsQuery.data ?? EMPTY_SALES_BY;
   const none = t(`salesBy.none.${dimension}`);
   const hasCost = useMemo(() => rows.some((r) => r.cost !== null), [rows]);
 

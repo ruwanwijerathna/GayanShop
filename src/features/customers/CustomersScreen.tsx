@@ -70,6 +70,7 @@ import { formatMoney } from "@/lib/money";
 import { cn } from "@/lib/utils";
 
 const SORTS: CustomerSort[] = ["spend", "visits", "last_visit", "name"];
+const EMPTY_CUSTOMERS: CustomerRow[] = [];
 
 /** `7500` bp → `75.0%`. */
 export function formatBp(bp: number): string {
@@ -358,7 +359,7 @@ function CustomerList({ onOpen }: { onOpen: (id: string) => void }) {
   const [sorting, setSorting] = useState<SortingState>([]);
   const [columnVisibility, setColumnVisibility] = useState<VisibilityState>({});
   const list = useCustomerList(search, sort);
-  const rows = list.data?.rows ?? [];
+  const rows = list.data?.rows ?? EMPTY_CUSTOMERS;
   const columns = useMemo<ColumnDef<CustomerRow>[]>(
     () => [
       {

@@ -49,6 +49,7 @@ import { formatMoney, parseMajor, toMajorInput } from "@/lib/money";
 import { cn } from "@/lib/utils";
 
 const FIELD = "h-12 text-base";
+const EMPTY_QUICK_SALES: QuickSaleRow[] = [];
 const FILTERS: (QuickSaleStatus | null)[] = ["new", null, "promoted", "ignored"];
 const toFilterKey = (f: QuickSaleStatus | null) => f ?? "all";
 const fromFilterKey = (k: string): QuickSaleStatus | null =>
@@ -242,7 +243,7 @@ export function QuickSalesScreen() {
   const [columnVisibility, setColumnVisibility] = useState<VisibilityState>({});
   const review = useQuickSaleReview(show);
   const [open, setOpen] = useState<QuickSaleRow | null>(null);
-  const rows = review.data ?? [];
+  const rows = review.data ?? EMPTY_QUICK_SALES;
 
   const totals = useMemo(() => {
     let sales = 0;
