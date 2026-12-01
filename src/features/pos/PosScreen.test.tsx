@@ -2,7 +2,7 @@
 // the supervisor step-up on an above-limit discount, an unknown barcode, hold, and the debounced save.
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { useSession } from "@/app/session";
 import {
@@ -562,6 +562,52 @@ describe("PosScreen", () => {
     await renderTill();
     fireEvent.click(await screen.findByRole("button", { name: "Recover cart" }));
     expect(cartStore.getState().lines).toHaveLength(1);
+  });
+
+  it("keeps the recovery banner dismissed after Discard when remounting the POS screen", async () => {
+    cartStore.getState().addProduct(BUCKET);
+    const payload = JSON.stringify(cartStore.getState().snapshot());
+    cartStore.getState().clear();
+    let stored: {
+      id: string;
+      label: string | null;
+      payload: string;
+      checkout_token: string;
+      created_at: string;
+      updated_at: string;
+    } | null = {
+      id: "__current__",
+      label: null,
+      payload,
+      checkout_token: "t",
+      created_at: "",
+      updated_at: "",
+    };
+    vi.mocked(commands.cartCurrent).mockImplementation(() => ok(stored));
+    vi.mocked(commands.cartDiscardCurrent).mockImplementation(() => {
+      stored = null;
+      return ok(null);
+    });
+    let togglePos: (show: boolean) => void = () => {};
+    function Harness() {
+      const [show, setShow] = useState(true);
+      togglePos = setShow;
+      return show ? (
+        <As perms={["SALE_CREATE", "QUICK_SALE"]}>
+          <PosScreen />
+        </As>
+      ) : null;
+    }
+    renderWithProviders(<Harness />);
+    await screen.findByLabelText(/Scan or search/);
+    fireEvent.click(await screen.findByRole("button", { name: "Discard" }));
+    expect(commands.cartDiscardCurrent).toHaveBeenCalled();
+
+    // Simulate navigating away and back to PosScreen while keeping the same QueryClient cache.
+    await act(async () => togglePos(false));
+    await act(async () => togglePos(true));
+    await screen.findByLabelText(/Scan or search/);
+    expect(screen.queryByRole("button", { name: "Recover cart" })).not.toBeInTheDocument();
   });
 
   it("shows the shortcut sheet on F1 with function keys and cart navigation shortcuts", async () => {

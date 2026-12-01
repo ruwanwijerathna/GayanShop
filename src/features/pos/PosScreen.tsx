@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import {
   ArrowLeftRight,
@@ -8,6 +9,7 @@ import {
   History,
   Percent,
   Printer,
+  RotateCcw,
   Search,
   SquarePen,
   Trash2,
@@ -42,6 +44,7 @@ import { commands } from "@/db/bindings";
 import {
   discardCurrentCart,
   lookupProductMatches,
+  queryKeys,
   saveCurrentCart,
   useCheckoutOrder,
   useCurrentCart,
@@ -181,6 +184,7 @@ function Till() {
     exchange: boolean;
     orderId?: string;
   } | null>(null);
+  const qc = useQueryClient();
   const [previewReceipt, setPreviewReceipt] = useState<ReceiptData | null>(null);
   const printerProfile = usePrinterProfile();
 
@@ -252,7 +256,9 @@ function Till() {
         const write =
           snap.lines.length > 0
             ? saveCurrentCart({ payload: JSON.stringify(snap), checkout_token: snap.token, label: null })
-            : discardCurrentCart();
+            : discardCurrentCart().then(() => {
+                qc.setQueryData(queryKeys.currentCart, null);
+              });
         write.catch(() => undefined); // best effort: a failed save must never interrupt selling
       }, SAVE_DEBOUNCE_MS);
     });
@@ -681,30 +687,43 @@ function Till() {
       {recover && (
         <div
           role="status"
-          className="flex flex-wrap items-center gap-3 border-b bg-warning/15 px-4 py-2 text-base"
+          className="flex flex-wrap items-center justify-between gap-3 border-b border-amber-500/25 bg-amber-500/10 px-4 py-2.5"
         >
-          <span className="flex-1">{t("recover.message")}</span>
-          <Button
-            size="pos"
-            onClick={() => {
-              cartStore.getState().restore(recover);
-              setRecoverDismissed(true);
-              focusScan();
-            }}
-          >
-            {t("recover.restore")}
-          </Button>
-          <Button
-            size="pos"
-            variant="outline"
-            onClick={() => {
-              discardCurrentCart().catch(() => undefined);
-              setRecoverDismissed(true);
-              focusScan();
-            }}
-          >
-            {t("recover.discard")}
-          </Button>
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-amber-500/15 text-amber-500">
+              <RotateCcw className="size-4" aria-hidden />
+            </div>
+            <p className="text-sm font-medium text-foreground">{t("recover.message")}</p>
+          </div>
+          <div className="flex shrink-0 items-center gap-2">
+            <Button
+              size="sm"
+              className="h-8 gap-1.5 rounded-lg px-3 text-xs font-medium"
+              onClick={() => {
+                cartStore.getState().restore(recover);
+                qc.setQueryData(queryKeys.currentCart, null);
+                setRecoverDismissed(true);
+                focusScan();
+              }}
+            >
+              <RotateCcw className="size-3.5" aria-hidden />
+              {t("recover.restore")}
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-8 gap-1.5 rounded-lg px-3 text-xs font-medium"
+              onClick={() => {
+                qc.setQueryData(queryKeys.currentCart, null);
+                setRecoverDismissed(true);
+                discardCurrentCart().catch(() => undefined);
+                focusScan();
+              }}
+            >
+              <X className="size-3.5" aria-hidden />
+              {t("recover.discard")}
+            </Button>
+          </div>
         </div>
       )}
       {done && (
