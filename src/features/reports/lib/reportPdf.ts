@@ -92,15 +92,15 @@ export function buildFullReportPdf(input: FullReportPdfInput): Uint8Array {
   if (input.summary) {
     const s = input.summary;
     sectionHeader("1. Profit & Loss Summary");
-    kvRow("Sales count", String(s.sales_count));
-    kvRow("Gross sales", formatMoney(s.gross_sales));
+    kvRow("Bills", String(s.sales_count));
+    kvRow("Total sales", formatMoney(s.gross_sales));
     kvRow("Discounts", formatMoney(s.discounts));
-    kvRow("Net sales (Revenue)", formatMoney(s.net_sales), true);
-    kvRow("Average sale", formatMoney(s.avg_basket));
-    if (s.cogs !== null) kvRow("Cost of goods sold", formatMoney(s.cogs));
+    kvRow("Net sales", formatMoney(s.net_sales), true);
+    kvRow("Average bill", formatMoney(s.avg_basket));
+    if (s.cogs !== null) kvRow("Item cost", formatMoney(s.cogs));
     if (s.gross_profit !== null) kvRow("Gross profit", formatMoney(s.gross_profit), true);
+    if (s.operating_expenses !== null) kvRow("Expenses", formatMoney(s.operating_expenses));
     if (s.net_profit !== null) kvRow("Net profit", formatMoney(s.net_profit), true);
-    kvRow("Voids", `${s.void_count} (${formatMoney(s.void_value)})`);
   }
 
   // 2. Staff Performance

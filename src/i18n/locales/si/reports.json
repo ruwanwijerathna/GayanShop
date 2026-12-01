@@ -11,31 +11,22 @@
   "unknownCostNote": "ඉක්මන් විකුණුම් සහ පිරිවැයක් නැති අයිතම භාණ්ඩ පිරිවැයක් ගණන් නොකරන බැවින්, දළ ලාභය සැබෑ අගයට වඩා වැඩිය.",
   "pnl": {
     "title": "ලාභ අලාභ",
-    "metric": "මිනුම",
+    "metric": "විස්තරය",
     "current": "මෙම කාලය",
     "previous": "පෙර",
-    "change": "වෙනස",
-    "showDetails": "වැඩි විස්තර",
-    "hideDetails": "විස්තර අඩු කරන්න"
+    "change": "වෙනස"
   },
   "metrics": {
-    "sales_count": "විකුණුම්",
-    "gross_sales": "දළ විකුණුම්",
+    "sales_count": "මුළු බිල් ගණන",
+    "gross_sales": "මුළු විකුණුම්",
     "discounts": "වට්ටම්",
-    "net_sales": "ශුද්ධ විකුණුම් (ආදායම)",
-    "tax_collected": "එකතු කළ බද්ද",
-    "avg_basket": "සාමාන්‍ය විකුණුම",
-    "cogs": "විකුණූ භාණ්ඩ පිරිවැය",
+    "net_sales": "ශුද්ධ විකුණුම්",
+    "avg_basket": "සාමාන්‍ය බිල",
+    "cogs": "භාණ්ඩ පිරිවැය",
     "gross_profit": "දළ ලාභය",
-    "gross_margin": "දළ ලාභ අනුපාතය",
-    "stock_write_offs": "තොග ලියා හැරීම්",
-    "operating_expenses": "මෙහෙයුම් වියදම්",
-    "net_profit": "ශුද්ධ ලාභය",
-    "quick_sale_net": "ඉක්මන් විකුණුම් ආදායම",
-    "unknown_cost_net": "පිරිවැය නොදන්නා ආදායම",
-    "void_count": "අවලංගු කිරීම්",
-    "void_value": "අවලංගු කළ වටිනාකම",
-    "customer_attached": "පාරිභෝගිකයෙක් සහිත විකුණුම්"
+    "gross_margin": "ලාභ අනුපාතය",
+    "operating_expenses": "වියදම්",
+    "net_profit": "ශුද්ධ ලාභය"
   },
   "payments": {
     "title": "ගෙවීම්",

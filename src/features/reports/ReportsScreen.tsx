@@ -13,7 +13,7 @@ import {
   type SortingState,
   type VisibilityState,
 } from "@tanstack/react-table";
-import { ChevronDown, ChevronUp, FileText, MoreVertical, Printer, Search } from "lucide-react";
+import { FileText, MoreVertical, Printer, Search } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -98,7 +98,6 @@ type Line = {
   money: boolean;
   get: (s: FinancialSummary) => number | null;
   strong?: boolean;
-  detail?: boolean;
 };
 
 const LINES: Line[] = [
@@ -109,14 +108,8 @@ const LINES: Line[] = [
   { key: "avg_basket", money: true, get: (s) => s.avg_basket },
   { key: "cogs", money: true, get: (s) => s.cogs },
   { key: "gross_profit", money: true, get: (s) => s.gross_profit, strong: true },
+  { key: "operating_expenses", money: true, get: (s) => s.operating_expenses },
   { key: "net_profit", money: true, get: (s) => s.net_profit, strong: true },
-  { key: "tax_collected", money: true, get: (s) => s.tax_collected, detail: true },
-  { key: "stock_write_offs", money: true, get: (s) => s.stock_write_offs, detail: true },
-  { key: "operating_expenses", money: true, get: (s) => s.operating_expenses, detail: true },
-  { key: "quick_sale_net", money: true, get: (s) => s.quick_sale_net, detail: true },
-  { key: "unknown_cost_net", money: true, get: (s) => s.unknown_cost_net, detail: true },
-  { key: "void_count", money: false, get: (s) => s.void_count, detail: true },
-  { key: "void_value", money: true, get: (s) => s.void_value, detail: true },
 ];
 
 function ErrorText({ error }: { error: unknown }) {
@@ -137,14 +130,12 @@ function fmt(v: number | null, money: boolean): string {
 function Pnl({
   current,
   previous,
-  showDetails,
 }: {
   current: FinancialSummary;
   previous: FinancialSummary | null;
-  showDetails: boolean;
 }) {
   const { t } = useTranslation("reports");
-  const lines = LINES.filter((l) => l.get(current) !== null && (showDetails || !l.detail));
+  const lines = LINES.filter((l) => l.get(current) !== null);
   return (
     <Table aria-label={t("pnl.title")}>
       <TableHeader className="bg-muted/40">
@@ -198,20 +189,6 @@ function Pnl({
             {previous && (
               <TableCell className="px-4 py-2.5 text-right font-mono tabular-nums text-muted-foreground">
                 {previous.gross_margin_bp === null ? "—" : formatBp(previous.gross_margin_bp)}
-              </TableCell>
-            )}
-            {previous && <TableCell className="px-4 py-2.5" />}
-          </TableRow>
-        )}
-        {showDetails && (
-          <TableRow>
-            <TableCell className="px-4 py-2.5">{t("metrics.customer_attached")}</TableCell>
-            <TableCell className="px-4 py-2.5 text-right font-mono tabular-nums">
-              {formatBp(current.customer_attached_bp)}
-            </TableCell>
-            {previous && (
-              <TableCell className="px-4 py-2.5 text-right font-mono tabular-nums text-muted-foreground">
-                {formatBp(previous.customer_attached_bp)}
               </TableCell>
             )}
             {previous && <TableCell className="px-4 py-2.5" />}
@@ -520,7 +497,6 @@ function Reports({ today }: { today: string }) {
   const [period, setPeriod] = useState<Period>(() => periodFor("day", today));
   const [deviceId, setDeviceId] = useState("");
   const [compare, setCompare] = useState(true);
-  const [showPnlDetails, setShowPnlDetails] = useState(false);
   const [printPreview, setPrintPreview] = useState<ReportPrintPayload | null>(null);
   const [exportingPdf, setExportingPdf] = useState(false);
   const devices = useReportDevices();
@@ -721,29 +697,10 @@ function Reports({ today }: { today: string }) {
                     <Printer className="size-3.5" aria-hidden />
                     {t("printReceipt")}
                   </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    className="h-8 gap-1 text-xs text-muted-foreground"
-                    onClick={() => setShowPnlDetails((v) => !v)}
-                  >
-                    {showPnlDetails ? (
-                      <>
-                        <ChevronUp className="size-3.5" aria-hidden />
-                        {t("pnl.hideDetails")}
-                      </>
-                    ) : (
-                      <>
-                        <ChevronDown className="size-3.5" aria-hidden />
-                        {t("pnl.showDetails")}
-                      </>
-                    )}
-                  </Button>
                 </div>
               </div>
               <div className="overflow-x-auto">
-                <Pnl current={s.current} previous={s.previous} showDetails={showPnlDetails} />
+                <Pnl current={s.current} previous={s.previous} />
               </div>
               {(s.current.cogs === null ||
                 (s.current.unknown_cost_net > 0 && s.current.cogs !== null)) && (

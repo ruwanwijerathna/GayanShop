@@ -165,7 +165,7 @@ describe("ReportsScreen", () => {
     renderWithProviders(<ReportsScreen />);
     const pnl = await screen.findByRole("table", { name: "Profit and loss" });
     expect(commands.reportSummary).toHaveBeenCalledWith({ kind: "day", date: "2026-11-08" }, null, true);
-    const net = within(pnl).getByText("Net sales (revenue)").closest("tr");
+    const net = within(pnl).getByText("Net sales").closest("tr");
     expect(net).not.toBeNull();
     if (net) {
       expect(within(net).getByText("Rs 10,000.00")).toBeInTheDocument();
@@ -173,7 +173,7 @@ describe("ReportsScreen", () => {
       expect(within(net).getByText("25.0%")).toBeInTheDocument();
     }
     expect(within(pnl).getByText("Net profit")).toBeInTheDocument();
-    const margin = within(pnl).getByText("Gross margin").closest("tr");
+    const margin = within(pnl).getByText("Profit margin").closest("tr");
     expect(margin && within(margin).getAllByText("40.0%")).toHaveLength(2);
     expect(screen.getByText(/gross profit is higher than it really is/)).toBeInTheDocument();
   });

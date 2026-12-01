@@ -58,16 +58,19 @@ export function ReportReceiptTemplate({ data, logo, logoDataUrl, storeName }: Re
 
       {data.section === "pnl" && (
         <div className="flex flex-col gap-1 text-xs">
-          <Line label="Sales count" value={String(data.current.sales_count)} />
-          <Line label="Gross sales" value={formatMoney(data.current.gross_sales)} />
+          <Line label="Bills" value={String(data.current.sales_count)} />
+          <Line label="Total sales" value={formatMoney(data.current.gross_sales)} />
           <Line label="Discounts" value={formatMoney(data.current.discounts)} />
           <Line label="Net sales" value={formatMoney(data.current.net_sales)} bold />
-          <Line label="Average sale" value={formatMoney(data.current.avg_basket)} />
+          <Line label="Average bill" value={formatMoney(data.current.avg_basket)} />
           {data.current.cogs !== null && (
             <div className="mt-1 flex flex-col gap-1 border-t border-dashed border-black/80 pt-1">
-              <Line label="Cost of goods" value={formatMoney(data.current.cogs)} />
+              <Line label="Item cost" value={formatMoney(data.current.cogs)} />
               {data.current.gross_profit !== null && (
                 <Line label="Gross profit" value={formatMoney(data.current.gross_profit)} bold />
+              )}
+              {data.current.operating_expenses !== null && (
+                <Line label="Expenses" value={formatMoney(data.current.operating_expenses)} />
               )}
               {data.current.net_profit !== null && (
                 <Line label="Net profit" value={formatMoney(data.current.net_profit)} bold />

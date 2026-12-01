@@ -11,31 +11,22 @@
   "unknownCostNote": "Quick sales and items without a cost count no cost of goods, so gross profit is higher than it really is.",
   "pnl": {
     "title": "Profit and loss",
-    "metric": "Metric",
+    "metric": "Item",
     "current": "This period",
     "previous": "Previous",
-    "change": "Change",
-    "showDetails": "More details",
-    "hideDetails": "Less details"
+    "change": "Change"
   },
   "metrics": {
-    "sales_count": "Sales",
-    "gross_sales": "Gross sales",
+    "sales_count": "Bills",
+    "gross_sales": "Total sales",
     "discounts": "Discounts",
-    "net_sales": "Net sales (revenue)",
-    "tax_collected": "Tax collected",
-    "avg_basket": "Average sale",
-    "cogs": "Cost of goods sold",
+    "net_sales": "Net sales",
+    "avg_basket": "Average bill",
+    "cogs": "Item cost",
     "gross_profit": "Gross profit",
-    "gross_margin": "Gross margin",
-    "stock_write_offs": "Stock write-offs",
-    "operating_expenses": "Operating expenses",
-    "net_profit": "Net profit",
-    "quick_sale_net": "Quick-sale revenue",
-    "unknown_cost_net": "Revenue with unknown cost",
-    "void_count": "Voids",
-    "void_value": "Voided value",
-    "customer_attached": "Sales with a customer"
+    "gross_margin": "Profit margin",
+    "operating_expenses": "Expenses",
+    "net_profit": "Net profit"
   },
   "payments": {
     "title": "Payments",
