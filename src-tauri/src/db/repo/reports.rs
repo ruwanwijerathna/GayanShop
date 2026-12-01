@@ -195,7 +195,7 @@ pub async fn summary_for(pool: &SqlitePool, range: &DateRange, device_id: Option
         gross_margin_bp: Some(bp(gross_profit, s.net_sales)),
         stock_write_offs: Some(write_offs),
         operating_expenses: Some(opex),
-        net_profit: Some(gross_profit - write_offs - opex),
+        net_profit: Some(gross_profit - opex),
     })
 }
 

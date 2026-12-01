@@ -430,7 +430,7 @@ async fn the_pnl_identities_hold_and_match_raw_costs() {
     assert_eq!(cogs, s.sales_cost.unwrap() + s.allocation_variance.unwrap());
     assert_eq!(s.allocation_variance, Some(105_000 - 90_000), "the chair batch's variance");
     assert_eq!(gp, s.net_sales - cogs);
-    assert_eq!(s.net_profit.unwrap(), gp - s.stock_write_offs.unwrap() - s.operating_expenses.unwrap());
+    assert_eq!(s.net_profit.unwrap(), gp - s.operating_expenses.unwrap());
     let opex: i64 =
         sqlx::query_scalar("SELECT SUM(amount) FROM expenses WHERE deleted_at IS NULL").fetch_one(pool).await.unwrap();
     assert_eq!(s.operating_expenses, Some(opex));
