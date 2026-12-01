@@ -53,13 +53,12 @@ beforeEach(() => {
 describe("QuickSalesScreen", () => {
   it("lists keys to review, most sold first", async () => {
     renderWithProviders(<QuickSalesScreen />);
-    const row = (await screen.findByRole("button", { name: "Blue Bucket 10L" })).closest<HTMLElement>(
-      '[role="row"]',
-    );
+    const row = (await screen.findByRole("button", { name: "Blue Bucket 10L" })).closest<HTMLElement>("tr");
     expect(row).not.toBeNull();
     if (row) expect(within(row).getByText("Rs 400.00–Rs 500.00")).toBeInTheDocument();
     expect(commands.quickSaleReview).toHaveBeenCalledWith("new");
-    fireEvent.click(screen.getByRole("button", { name: "All" }));
+    fireEvent.click(screen.getByRole("combobox", { name: "Show" }));
+    fireEvent.click(await screen.findByRole("option", { name: "All" }));
     await waitFor(() => expect(commands.quickSaleReview).toHaveBeenLastCalledWith(null));
   });
 
