@@ -56,10 +56,11 @@ pub const SQL_VARIANCE: &str = "SELECT COALESCE(SUM(allocation_variance), 0) FRO
 pub const SQL_OPEX: &str = "SELECT COALESCE(SUM(amount), 0) FROM expenses
          WHERE deleted_at IS NULL AND business_date BETWEEN ?1 AND ?2";
 
-/// Stock write-offs (§5.1: damage, count corrections and adjustments, net of found stock) in the range
-/// (`ix_mov_date_reason`).
+/// Stock write-offs (§5.1: damage, count corrections and negative adjustments) in the range
+/// (`ix_mov_date_reason`). Positive stock additions (`qty_delta > 0`) must never inflate net profit.
 pub const SQL_WRITE_OFFS: &str = "SELECT COALESCE(SUM(-qty_delta * unit_cost), 0) FROM stock_movements
          WHERE reason IN ('damage','count_correction','adjustment')
+           AND qty_delta < 0
            AND business_date BETWEEN ?1 AND ?2";
 
 #[derive(Debug, Clone, Serialize, Type, PartialEq, Eq, FromRow)]
