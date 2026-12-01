@@ -689,3 +689,472 @@ pub async fn rebuild_derived(db: &Db, ctx: &WriteCtx, actor: &Actor) -> AppResul
     tx.commit().await?;
     Ok(report)
 }
+
+// ───────── Extended reports (Staff sales, Returns, Hourly sales, Stock health, Cash variance) ─────────
+
+#[derive(Debug, Clone, Serialize, Type, PartialEq, Eq, FromRow)]
+struct StaffPerfDbRow {
+    staff_id: String,
+    staff_no: Option<i64>,
+    staff_name: String,
+    sales_count: i64,
+    items_sold: i64,
+    gross_sales: i64,
+    discounts: i64,
+    net_sales: i64,
+    void_count: i64,
+    void_value: i64,
+}
+
+#[derive(Debug, Clone, Serialize, Type, PartialEq, Eq)]
+pub struct StaffPerformanceRow {
+    pub staff_id: String,
+    #[specta(type = Option<specta_typescript::Number>)]
+    pub staff_no: Option<i64>,
+    pub staff_name: String,
+    #[specta(type = specta_typescript::Number)]
+    pub sales_count: i64,
+    #[specta(type = specta_typescript::Number)]
+    pub items_sold: i64,
+    #[specta(type = specta_typescript::Number)]
+    pub gross_sales: i64,
+    #[specta(type = specta_typescript::Number)]
+    pub discounts: i64,
+    #[specta(type = specta_typescript::Number)]
+    pub net_sales: i64,
+    #[specta(type = specta_typescript::Number)]
+    pub avg_basket: i64,
+    #[specta(type = specta_typescript::Number)]
+    pub void_count: i64,
+    #[specta(type = specta_typescript::Number)]
+    pub void_value: i64,
+}
+
+pub async fn staff_performance(
+    pool: &SqlitePool,
+    calendar: &StoreCalendar,
+    period: &Period,
+    device_id: Option<&str>,
+) -> AppResult<Vec<StaffPerformanceRow>> {
+    let range = period.resolve(calendar)?;
+    let (from, to) = bounds(&range);
+    let rows: Vec<StaffPerfDbRow> = sqlx::query_as(
+        "SELECT s.id AS staff_id,
+                s.staff_no,
+                s.display_name AS staff_name,
+                COALESCE(SUM(CASE WHEN o.status = 'completed' THEN 1 ELSE 0 END), 0) AS sales_count,
+                COALESCE(SUM(CASE WHEN o.status = 'completed' THEN o.item_count - o.returned_items ELSE 0 END), 0) AS items_sold,
+                COALESCE(SUM(CASE WHEN o.status = 'completed' THEN o.gross_sales - o.returned_gross ELSE 0 END), 0) AS gross_sales,
+                COALESCE(SUM(CASE WHEN o.status = 'completed' THEN o.discount_total - o.returned_discount ELSE 0 END), 0) AS discounts,
+                COALESCE(SUM(CASE WHEN o.status = 'completed' THEN o.net_sales - o.returned_net ELSE 0 END), 0) AS net_sales,
+                COALESCE(SUM(CASE WHEN o.status = 'voided' THEN 1 ELSE 0 END), 0) AS void_count,
+                COALESCE(SUM(CASE WHEN o.status = 'voided' THEN o.grand_total ELSE 0 END), 0) AS void_value
+         FROM orders o
+         JOIN staff s ON s.id = COALESCE(o.sold_by, o.staff_id)
+         WHERE o.business_date BETWEEN ?1 AND ?2
+           AND (?3 IS NULL OR o.device_id = ?3)
+           AND o.status IN ('completed', 'voided')
+         GROUP BY s.id, s.staff_no, s.display_name
+         ORDER BY net_sales DESC, sales_count DESC, s.display_name ASC",
+    )
+    .bind(from)
+    .bind(to)
+    .bind(device_id)
+    .fetch_all(pool)
+    .await?;
+    Ok(rows
+        .into_iter()
+        .map(|r| StaffPerformanceRow {
+            avg_basket: if r.sales_count > 0 { r.net_sales / r.sales_count } else { 0 },
+            staff_id: r.staff_id,
+            staff_no: r.staff_no,
+            staff_name: r.staff_name,
+            sales_count: r.sales_count,
+            items_sold: r.items_sold,
+            gross_sales: r.gross_sales,
+            discounts: r.discounts,
+            net_sales: r.net_sales,
+            void_count: r.void_count,
+            void_value: r.void_value,
+        })
+        .collect())
+}
+
+#[derive(Debug, Clone, Serialize, Type, PartialEq, Eq, FromRow)]
+pub struct ReturnedProductRow {
+    pub product_id: Option<String>,
+    pub product_name: String,
+    #[specta(type = specta_typescript::Number)]
+    pub qty: i64,
+    #[specta(type = specta_typescript::Number)]
+    pub credit: i64,
+}
+
+#[derive(Debug, Clone, Serialize, Type, PartialEq, Eq)]
+pub struct ReturnsReport {
+    #[specta(type = specta_typescript::Number)]
+    pub exchange_count: i64,
+    #[specta(type = specta_typescript::Number)]
+    pub returned_items: i64,
+    #[specta(type = specta_typescript::Number)]
+    pub exchange_credit: i64,
+    #[specta(type = specta_typescript::Number)]
+    pub late_exchanges: i64,
+    pub top_products: Vec<ReturnedProductRow>,
+}
+
+pub async fn returns_summary(
+    pool: &SqlitePool,
+    calendar: &StoreCalendar,
+    period: &Period,
+    device_id: Option<&str>,
+) -> AppResult<ReturnsReport> {
+    let range = period.resolve(calendar)?;
+    let (from, to) = bounds(&range);
+    let (exchange_count, returned_items, exchange_credit, late_exchanges): (i64, i64, i64, i64) = sqlx::query_as(
+        "SELECT COUNT(*),
+                COALESCE(SUM(returned_items), 0),
+                COALESCE(SUM(exchange_credit), 0),
+                COALESCE(SUM(CASE WHEN late_approved_by IS NOT NULL THEN 1 ELSE 0 END), 0)
+         FROM orders
+         WHERE status = 'completed'
+           AND exchange_credit > 0
+           AND business_date BETWEEN ?1 AND ?2
+           AND (?3 IS NULL OR device_id = ?3)",
+    )
+    .bind(from)
+    .bind(to)
+    .bind(device_id)
+    .fetch_one(pool)
+    .await?;
+    let top_products: Vec<ReturnedProductRow> = sqlx::query_as(
+        "SELECT src.product_id,
+                COALESCE(p.name, src.name_snapshot) AS product_name,
+                COALESCE(SUM(r.qty), 0) AS qty,
+                COALESCE(SUM(r.line_total), 0) AS credit
+         FROM order_returns r
+         JOIN orders o ON o.id = r.order_id
+         JOIN order_items src ON src.id = r.source_item_id
+         LEFT JOIN products p ON p.id = src.product_id
+         WHERE o.status = 'completed'
+           AND o.business_date BETWEEN ?1 AND ?2
+           AND (?3 IS NULL OR o.device_id = ?3)
+         GROUP BY src.product_id, COALESCE(p.name, src.name_snapshot)
+         ORDER BY qty DESC, credit DESC, product_name ASC
+         LIMIT 50",
+    )
+    .bind(from)
+    .bind(to)
+    .bind(device_id)
+    .fetch_all(pool)
+    .await?;
+    Ok(ReturnsReport { exchange_count, returned_items, exchange_credit, late_exchanges, top_products })
+}
+
+#[derive(Debug, Clone, Serialize, Type, PartialEq, Eq, FromRow)]
+pub struct HourlySalesRow {
+    #[specta(type = specta_typescript::Number)]
+    pub hour: i64,
+    #[specta(type = specta_typescript::Number)]
+    pub sales_count: i64,
+    #[specta(type = specta_typescript::Number)]
+    pub net_sales: i64,
+}
+
+pub async fn hourly_sales(
+    pool: &SqlitePool,
+    calendar: &StoreCalendar,
+    period: &Period,
+    device_id: Option<&str>,
+) -> AppResult<Vec<HourlySalesRow>> {
+    let range = period.resolve(calendar)?;
+    let (from, to) = bounds(&range);
+    Ok(sqlx::query_as(
+        "SELECT CAST(strftime('%H', datetime(o.completed_at, 'localtime')) AS INTEGER) AS hour,
+                COUNT(*) AS sales_count,
+                COALESCE(SUM(o.net_sales - o.returned_net), 0) AS net_sales
+         FROM orders o
+         WHERE o.status = 'completed'
+           AND o.business_date BETWEEN ?1 AND ?2
+           AND (?3 IS NULL OR o.device_id = ?3)
+         GROUP BY hour
+         ORDER BY hour ASC",
+    )
+    .bind(from)
+    .bind(to)
+    .bind(device_id)
+    .fetch_all(pool)
+    .await?)
+}
+
+#[derive(Debug, Clone, Serialize, Type, PartialEq, Eq, FromRow)]
+struct StockHealthDbRow {
+    product_id: String,
+    name: String,
+    sku: Option<String>,
+    category_name: Option<String>,
+    on_hand: i64,
+    unit_cost: i64,
+    last_sold_date: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Type, PartialEq, Eq)]
+pub struct StockHealthRow {
+    pub product_id: String,
+    pub name: String,
+    pub sku: Option<String>,
+    pub category_name: Option<String>,
+    #[specta(type = specta_typescript::Number)]
+    pub on_hand: i64,
+    #[specta(type = Option<specta_typescript::Number>)]
+    pub unit_cost: Option<i64>,
+    #[specta(type = Option<specta_typescript::Number>)]
+    pub stock_value: Option<i64>,
+    pub last_sold_date: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Type, PartialEq, Eq)]
+pub struct StockHealthReport {
+    #[specta(type = specta_typescript::Number)]
+    pub out_of_stock_count: i64,
+    #[specta(type = specta_typescript::Number)]
+    pub low_stock_count: i64,
+    #[specta(type = specta_typescript::Number)]
+    pub dead_stock_count: i64,
+    #[specta(type = Option<specta_typescript::Number>)]
+    pub dead_stock_value: Option<i64>,
+    pub low_stock: Vec<StockHealthRow>,
+    pub dead_stock: Vec<StockHealthRow>,
+}
+
+pub async fn stock_health(
+    pool: &SqlitePool,
+    store_id: &str,
+    today: &str,
+    dead_days: i64,
+    with_cost: bool,
+) -> AppResult<StockHealthReport> {
+    let cutoff = parse_date(today)
+        .map(|d| (d - chrono::Duration::days(dead_days)).format("%Y-%m-%d").to_string())
+        .unwrap_or_else(|| today.to_string());
+    let map_row = |r: StockHealthDbRow| -> StockHealthRow {
+        let val = r.on_hand.max(0) * r.unit_cost;
+        StockHealthRow {
+            product_id: r.product_id,
+            name: r.name,
+            sku: r.sku,
+            category_name: r.category_name,
+            on_hand: r.on_hand,
+            unit_cost: with_cost.then_some(r.unit_cost),
+            stock_value: with_cost.then_some(val),
+            last_sold_date: r.last_sold_date,
+        }
+    };
+    let (out_of_stock_count, low_stock_count): (i64, i64) = sqlx::query_as(
+        "SELECT COALESCE(SUM(CASE WHEN COALESCE(sl.on_hand, 0) <= 0 THEN 1 ELSE 0 END), 0),
+                COALESCE(SUM(CASE WHEN COALESCE(sl.on_hand, 0) BETWEEN 1 AND 5 THEN 1 ELSE 0 END), 0)
+         FROM products p
+         LEFT JOIN stock_levels sl ON sl.product_id = p.id
+         WHERE p.store_id = ?1 AND p.deleted_at IS NULL AND p.is_active = 1 AND p.track_stock = 1",
+    )
+    .bind(store_id)
+    .fetch_one(pool)
+    .await?;
+
+    let low_rows: Vec<StockHealthDbRow> = sqlx::query_as(
+        "SELECT p.id AS product_id, p.name, p.sku, c.name AS category_name,
+                COALESCE(sl.on_hand, 0) AS on_hand, p.default_cost AS unit_cost,
+                ls.last_sold_date
+         FROM products p
+         LEFT JOIN stock_levels sl ON sl.product_id = p.id
+         LEFT JOIN categories c ON c.id = p.category_id
+         LEFT JOIN (
+             SELECT oi.product_id, MAX(o.business_date) AS last_sold_date
+             FROM order_items oi
+             JOIN orders o ON o.id = oi.order_id
+             WHERE o.status = 'completed' AND oi.product_id IS NOT NULL
+             GROUP BY oi.product_id
+         ) ls ON ls.product_id = p.id
+         WHERE p.store_id = ?1 AND p.deleted_at IS NULL AND p.is_active = 1 AND p.track_stock = 1
+           AND COALESCE(sl.on_hand, 0) <= 5
+         ORDER BY on_hand ASC, p.name ASC
+         LIMIT 100",
+    )
+    .bind(store_id)
+    .fetch_all(pool)
+    .await?;
+
+    let (dead_stock_count, dead_val): (i64, i64) = sqlx::query_as(
+        "SELECT COUNT(*), COALESCE(SUM(COALESCE(sl.on_hand, 0) * p.default_cost), 0)
+         FROM products p
+         LEFT JOIN stock_levels sl ON sl.product_id = p.id
+         LEFT JOIN (
+             SELECT oi.product_id, MAX(o.business_date) AS last_sold_date
+             FROM order_items oi
+             JOIN orders o ON o.id = oi.order_id
+             WHERE o.status = 'completed' AND oi.product_id IS NOT NULL
+             GROUP BY oi.product_id
+         ) ls ON ls.product_id = p.id
+         WHERE p.store_id = ?1 AND p.deleted_at IS NULL AND p.is_active = 1 AND p.track_stock = 1
+           AND COALESCE(sl.on_hand, 0) > 0
+           AND (ls.last_sold_date IS NULL OR ls.last_sold_date < ?2)",
+    )
+    .bind(store_id)
+    .bind(&cutoff)
+    .fetch_one(pool)
+    .await?;
+
+    let dead_rows: Vec<StockHealthDbRow> = sqlx::query_as(
+        "SELECT p.id AS product_id, p.name, p.sku, c.name AS category_name,
+                COALESCE(sl.on_hand, 0) AS on_hand, p.default_cost AS unit_cost,
+                ls.last_sold_date
+         FROM products p
+         LEFT JOIN stock_levels sl ON sl.product_id = p.id
+         LEFT JOIN categories c ON c.id = p.category_id
+         LEFT JOIN (
+             SELECT oi.product_id, MAX(o.business_date) AS last_sold_date
+             FROM order_items oi
+             JOIN orders o ON o.id = oi.order_id
+             WHERE o.status = 'completed' AND oi.product_id IS NOT NULL
+             GROUP BY oi.product_id
+         ) ls ON ls.product_id = p.id
+         WHERE p.store_id = ?1 AND p.deleted_at IS NULL AND p.is_active = 1 AND p.track_stock = 1
+           AND COALESCE(sl.on_hand, 0) > 0
+           AND (ls.last_sold_date IS NULL OR ls.last_sold_date < ?2)
+         ORDER BY (COALESCE(sl.on_hand, 0) * p.default_cost) DESC, p.name ASC
+         LIMIT 100",
+    )
+    .bind(store_id)
+    .bind(&cutoff)
+    .fetch_all(pool)
+    .await?;
+
+    Ok(StockHealthReport {
+        out_of_stock_count,
+        low_stock_count,
+        dead_stock_count,
+        dead_stock_value: with_cost.then_some(dead_val),
+        low_stock: low_rows.into_iter().map(&map_row).collect(),
+        dead_stock: dead_rows.into_iter().map(map_row).collect(),
+    })
+}
+
+#[derive(Debug, Clone, Serialize, Type, PartialEq, Eq, FromRow)]
+pub struct CashVarianceRow {
+    pub session_id: String,
+    pub business_date: String,
+    pub device_code: String,
+    pub opened_by_name: String,
+    #[specta(type = specta_typescript::Number)]
+    pub opening_float: i64,
+    #[specta(type = specta_typescript::Number)]
+    pub expected_cash: i64,
+    #[specta(type = specta_typescript::Number)]
+    pub counted_cash: i64,
+    #[specta(type = specta_typescript::Number)]
+    pub variance: i64,
+    #[specta(type = specta_typescript::Number)]
+    pub pay_in: i64,
+    #[specta(type = specta_typescript::Number)]
+    pub pay_out: i64,
+    #[specta(type = specta_typescript::Number)]
+    pub no_sale_count: i64,
+}
+
+#[derive(Debug, Clone, Serialize, Type, PartialEq, Eq)]
+pub struct CashVarianceReport {
+    #[specta(type = specta_typescript::Number)]
+    pub session_count: i64,
+    #[specta(type = specta_typescript::Number)]
+    pub short_count: i64,
+    #[specta(type = specta_typescript::Number)]
+    pub over_count: i64,
+    #[specta(type = specta_typescript::Number)]
+    pub total_variance: i64,
+    #[specta(type = specta_typescript::Number)]
+    pub total_pay_in: i64,
+    #[specta(type = specta_typescript::Number)]
+    pub total_pay_out: i64,
+    #[specta(type = specta_typescript::Number)]
+    pub no_sale_count: i64,
+    pub sessions: Vec<CashVarianceRow>,
+}
+
+pub async fn cash_variance(
+    pool: &SqlitePool,
+    calendar: &StoreCalendar,
+    period: &Period,
+    device_id: Option<&str>,
+) -> AppResult<CashVarianceReport> {
+    let range = period.resolve(calendar)?;
+    let (from, to) = bounds(&range);
+    let sessions: Vec<CashVarianceRow> = sqlx::query_as(
+        "SELECT cs.id AS session_id,
+                cs.business_date,
+                COALESCE(
+                    (SELECT MIN(CASE WHEN instr(o.receipt_no, '-') > 0
+                                     THEN substr(o.receipt_no, 1, instr(o.receipt_no, '-') - 1)
+                                     ELSE o.receipt_no END)
+                     FROM orders o WHERE o.device_id = cs.device_id AND o.status <> 'pending'),
+                    substr(cs.device_id, 1, 8)
+                ) AS device_code,
+                s.display_name AS opened_by_name,
+                cs.opening_float,
+                COALESCE(cs.expected_cash, cs.opening_float) AS expected_cash,
+                COALESCE(cs.counted_cash, 0) AS counted_cash,
+                COALESCE(cs.variance, 0) AS variance,
+                COALESCE(m.pay_in, 0) AS pay_in,
+                COALESCE(m.pay_out, 0) AS pay_out,
+                COALESCE(m.no_sale_count, 0) AS no_sale_count
+         FROM cash_sessions cs
+         JOIN staff s ON s.id = cs.opened_by
+         LEFT JOIN (
+             SELECT cash_session_id,
+                    SUM(CASE WHEN type = 'pay_in' THEN amount ELSE 0 END) AS pay_in,
+                    SUM(CASE WHEN type = 'pay_out' THEN amount ELSE 0 END) AS pay_out,
+                    SUM(CASE WHEN type = 'no_sale' THEN 1 ELSE 0 END) AS no_sale_count
+             FROM cash_movements
+             GROUP BY cash_session_id
+         ) m ON m.cash_session_id = cs.id
+         WHERE cs.deleted_at IS NULL
+           AND cs.status = 'closed'
+           AND cs.business_date BETWEEN ?1 AND ?2
+           AND (?3 IS NULL OR cs.device_id = ?3)
+         ORDER BY cs.business_date DESC, cs.closed_at DESC
+         LIMIT 200",
+    )
+    .bind(from)
+    .bind(to)
+    .bind(device_id)
+    .fetch_all(pool)
+    .await?;
+
+    let mut short_count = 0i64;
+    let mut over_count = 0i64;
+    let mut total_variance = 0i64;
+    let mut total_pay_in = 0i64;
+    let mut total_pay_out = 0i64;
+    let mut no_sale_count = 0i64;
+    for s in &sessions {
+        if s.variance < 0 {
+            short_count += 1;
+        } else if s.variance > 0 {
+            over_count += 1;
+        }
+        total_variance += s.variance;
+        total_pay_in += s.pay_in;
+        total_pay_out += s.pay_out;
+        no_sale_count += s.no_sale_count;
+    }
+
+    Ok(CashVarianceReport {
+        session_count: sessions.len() as i64,
+        short_count,
+        over_count,
+        total_variance,
+        total_pay_in,
+        total_pay_out,
+        no_sale_count,
+        sessions,
+    })
+}

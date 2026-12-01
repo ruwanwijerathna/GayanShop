@@ -13,9 +13,10 @@ import {
   type SortingState,
   type VisibilityState,
 } from "@tanstack/react-table";
-import { ChevronDown, ChevronUp, MoreVertical, Search } from "lucide-react";
+import { ChevronDown, ChevronUp, FileText, MoreVertical, Printer, Search } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { toast } from "sonner";
 import { Can } from "@/components/auth/Can";
 import { PaymentDonut } from "@/components/charts/PaymentDonut";
 import { RevenueExpenseBar } from "@/components/charts/RevenueExpenseBar";
@@ -26,12 +27,17 @@ import { DataTablePagination } from "@/components/data-table/DataTablePagination
 import { DataTableViewOptions } from "@/components/data-table/DataTableViewOptions";
 import { ExportMenuItem } from "@/components/export/ExportButton";
 import { PeriodPicker, periodFor } from "@/components/period/PeriodPicker";
+import { usePrintReceiptStore } from "@/components/receipt/PrintableReceiptPortal";
+import { ReportPreviewDialog } from "@/components/receipt/ReportPreviewDialog";
+import type { ReportPrintPayload } from "@/components/receipt/types";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
@@ -45,9 +51,13 @@ import type {
   SalesByRow_Serialize as SalesByRow,
   SalesDimension,
 } from "@/db/bindings";
+import { commands } from "@/db/bindings";
 import { CommandError } from "@/db/client";
 import {
+  exportPdfBytes,
   useBusinessToday,
+  usePrinterProfile,
+  useReceiptHeader,
   useReportDevices,
   useReportSalesBy,
   useReportSummary,
@@ -55,8 +65,17 @@ import {
   useReportVoids,
 } from "@/db/hooks";
 import { translateError } from "@/i18n";
+import { playCue } from "@/lib/audio";
 import { formatMoney } from "@/lib/money";
 import { cn } from "@/lib/utils";
+import {
+  CashVarianceSection,
+  HourlySalesSection,
+  ReturnsSection,
+  StaffPerformanceSection,
+  StockHealthSection,
+} from "./ExtendedReports";
+import { buildFullReportPdf } from "./lib/reportPdf";
 
 const DIMENSIONS: SalesDimension[] = ["product", "category"];
 const EMPTY_SALES_BY: SalesByRow[] = [];
@@ -502,9 +521,69 @@ function Reports({ today }: { today: string }) {
   const [deviceId, setDeviceId] = useState("");
   const [compare, setCompare] = useState(true);
   const [showPnlDetails, setShowPnlDetails] = useState(false);
+  const [printPreview, setPrintPreview] = useState<ReportPrintPayload | null>(null);
+  const [exportingPdf, setExportingPdf] = useState(false);
   const devices = useReportDevices();
+  const printerProfile = usePrinterProfile();
+  const header = useReceiptHeader();
   const summary = useReportSummary(period, deviceId || null, compare && period.kind !== "all_time");
   const s = summary.data;
+
+  const periodLabel = s?.current.range.from
+    ? `${s.current.range.from} – ${s.current.range.to}`
+    : period.kind === "all_time"
+      ? t("allTime")
+      : today;
+  const scopeLabel =
+    deviceId === ""
+      ? t("wholeStore")
+      : (devices.data?.find((d) => d.device_id === deviceId)?.device_code ?? deviceId);
+
+  const previewBeforePrint =
+    Boolean(printerProfile.data?.preview_before_print) ||
+    localStorage.getItem("pos_preview_receipt") === "true";
+
+  const handlePrint = (payload: ReportPrintPayload) => {
+    if (previewBeforePrint) {
+      setPrintPreview(payload);
+      return;
+    }
+    usePrintReceiptStore.getState().printTemplate({ type: "report_summary", data: payload }, { reprint: false });
+    playCue("tick");
+    toast.success(t("printSent"));
+  };
+
+  const handleExportPdf = async () => {
+    setExportingPdf(true);
+    try {
+      const dev = deviceId || null;
+      const [staffRes, returnsRes, hourlyRes, stockRes, cashRes] = await Promise.all([
+        commands.reportStaffPerformance(period, dev),
+        commands.reportReturns(period, dev),
+        commands.reportHourlySales(period, dev),
+        commands.reportStockHealth(30),
+        commands.reportCashVariance(period, dev),
+      ]);
+      const bytes = buildFullReportPdf({
+        storeName: header.data?.store_name ?? "GayanShop",
+        periodLabel,
+        scopeLabel,
+        summary: s?.current ?? null,
+        staff: staffRes.status === "ok" ? staffRes.data : [],
+        returnsReport: returnsRes.status === "ok" ? returnsRes.data : null,
+        hourly: hourlyRes.status === "ok" ? hourlyRes.data : [],
+        stockHealth: stockRes.status === "ok" ? stockRes.data : null,
+        cashVariance: cashRes.status === "ok" ? cashRes.data : null,
+      });
+      const savedPath = await exportPdfBytes(`gayanshop-reports-${today}.pdf`, bytes);
+      if (savedPath) toast.success(t("pdfSaved", { path: savedPath }));
+    } catch {
+      toast.error(t("pdfFailed"));
+    } finally {
+      setExportingPdf(false);
+    }
+  };
+
   return (
     <section className="flex flex-col gap-5">
       <header className="flex items-start justify-between gap-4">
@@ -512,25 +591,34 @@ function Reports({ today }: { today: string }) {
           <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{t("title")}</h1>
           <p className="text-sm text-muted-foreground">{t("subtitle")}</p>
         </div>
-        <Can perm="DATA_EXPORT">
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-pos"
-                className="rounded-xl data-[state=open]:bg-accent"
-                aria-label={t("title")}
-              >
-                <MoreVertical aria-hidden />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-pos"
+              className="rounded-xl data-[state=open]:bg-accent"
+              aria-label={t("title")}
+            >
+              <MoreVertical aria-hidden />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem
+              className="min-h-11"
+              disabled={exportingPdf}
+              onSelect={() => void handleExportPdf()}
+            >
+              <FileText aria-hidden />
+              {t("exportPdf")}
+            </DropdownMenuItem>
+            <Can perm="DATA_EXPORT">
+              <DropdownMenuSeparator />
               <ExportMenuItem kind="sales_by_product" period={period} />
               <ExportMenuItem kind="stock_movements" period={period} />
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </Can>
+            </Can>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </header>
 
       <Card className="gap-3 p-4 shadow-sm">
@@ -620,25 +708,39 @@ function Reports({ today }: { today: string }) {
                     {s.current.range.from ? `${s.current.range.from} – ${s.current.range.to}` : t("allTime")}
                   </span>
                 </div>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  className="h-8 gap-1 text-xs text-muted-foreground"
-                  onClick={() => setShowPnlDetails((v) => !v)}
-                >
-                  {showPnlDetails ? (
-                    <>
-                      <ChevronUp className="size-3.5" aria-hidden />
-                      {t("pnl.hideDetails")}
-                    </>
-                  ) : (
-                    <>
-                      <ChevronDown className="size-3.5" aria-hidden />
-                      {t("pnl.showDetails")}
-                    </>
-                  )}
-                </Button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="h-8 gap-1.5 rounded-lg text-xs"
+                    onClick={() =>
+                      handlePrint({ section: "pnl", periodLabel, scopeLabel, current: s.current })
+                    }
+                  >
+                    <Printer className="size-3.5" aria-hidden />
+                    {t("printReceipt")}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="h-8 gap-1 text-xs text-muted-foreground"
+                    onClick={() => setShowPnlDetails((v) => !v)}
+                  >
+                    {showPnlDetails ? (
+                      <>
+                        <ChevronUp className="size-3.5" aria-hidden />
+                        {t("pnl.hideDetails")}
+                      </>
+                    ) : (
+                      <>
+                        <ChevronDown className="size-3.5" aria-hidden />
+                        {t("pnl.showDetails")}
+                      </>
+                    )}
+                  </Button>
+                </div>
               </div>
               <div className="overflow-x-auto">
                 <Pnl current={s.current} previous={s.previous} showDetails={showPnlDetails} />
@@ -687,6 +789,36 @@ function Reports({ today }: { today: string }) {
       )}
       <SalesBy period={period} deviceId={deviceId || null} />
       <Voids period={period} deviceId={deviceId || null} />
+      <StaffPerformanceSection
+        period={period}
+        deviceId={deviceId || null}
+        periodLabel={periodLabel}
+        scopeLabel={scopeLabel}
+        onPrint={handlePrint}
+      />
+      <HourlySalesSection
+        period={period}
+        deviceId={deviceId || null}
+        periodLabel={periodLabel}
+        scopeLabel={scopeLabel}
+        onPrint={handlePrint}
+      />
+      <ReturnsSection
+        period={period}
+        deviceId={deviceId || null}
+        periodLabel={periodLabel}
+        scopeLabel={scopeLabel}
+        onPrint={handlePrint}
+      />
+      <StockHealthSection periodLabel={periodLabel} scopeLabel={scopeLabel} onPrint={handlePrint} />
+      <CashVarianceSection
+        period={period}
+        deviceId={deviceId || null}
+        periodLabel={periodLabel}
+        scopeLabel={scopeLabel}
+        onPrint={handlePrint}
+      />
+      <ReportPreviewDialog report={printPreview} onClose={() => setPrintPreview(null)} />
     </section>
   );
 }

@@ -13,6 +13,14 @@ vi.mock("@/db/bindings", () => ({
     reportVoids: vi.fn(),
     reportTrend: vi.fn(),
     reportBatchSellThrough: vi.fn(),
+    reportStaffPerformance: vi.fn(),
+    reportReturns: vi.fn(),
+    reportHourlySales: vi.fn(),
+    reportStockHealth: vi.fn(),
+    reportCashVariance: vi.fn(),
+    exportPdfBytes: vi.fn(),
+    printerProfile: vi.fn(),
+    receiptHeader: vi.fn(),
   },
 }));
 
@@ -118,6 +126,37 @@ beforeEach(() => {
       by_reason: [{ key: "DUPLICATE_SCAN", label: null, count: 2, value: 9_000 }],
       by_approver: [{ key: "sup", label: "Saman", count: 2, value: 9_000 }],
     }),
+  );
+  vi.mocked(commands.reportStaffPerformance).mockImplementation(() => ok([]));
+  vi.mocked(commands.reportReturns).mockImplementation(() =>
+    ok({ exchange_count: 0, returned_items: 0, exchange_credit: 0, late_exchanges: 0, top_products: [] }),
+  );
+  vi.mocked(commands.reportHourlySales).mockImplementation(() => ok([]));
+  vi.mocked(commands.reportStockHealth).mockImplementation(() =>
+    ok({
+      out_of_stock_count: 0,
+      low_stock_count: 0,
+      dead_stock_count: 0,
+      dead_stock_value: null,
+      low_stock: [],
+      dead_stock: [],
+    }),
+  );
+  vi.mocked(commands.reportCashVariance).mockImplementation(() =>
+    ok({
+      session_count: 0,
+      short_count: 0,
+      over_count: 0,
+      total_variance: 0,
+      total_pay_in: 0,
+      total_pay_out: 0,
+      no_sale_count: 0,
+      sessions: [],
+    }),
+  );
+  vi.mocked(commands.printerProfile).mockImplementation(() => ok(null));
+  vi.mocked(commands.receiptHeader).mockImplementation(() =>
+    ok({ store_name: "GayanShop", logo: null, footer: "" }),
   );
 });
 

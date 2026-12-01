@@ -99,6 +99,15 @@ export const queryKeys = {
     ["reports", "salesBy", JSON.stringify(period), deviceId ?? "store", d] as const,
   reportVoids: (period: Period, deviceId: string | null) =>
     ["reports", "voids", JSON.stringify(period), deviceId ?? "store"] as const,
+  reportStaffPerformance: (period: Period, deviceId: string | null) =>
+    ["reports", "staffPerformance", JSON.stringify(period), deviceId ?? "store"] as const,
+  reportReturns: (period: Period, deviceId: string | null) =>
+    ["reports", "returns", JSON.stringify(period), deviceId ?? "store"] as const,
+  reportHourlySales: (period: Period, deviceId: string | null) =>
+    ["reports", "hourlySales", JSON.stringify(period), deviceId ?? "store"] as const,
+  reportStockHealth: (deadDays: number) => ["reports", "stockHealth", deadDays] as const,
+  reportCashVariance: (period: Period, deviceId: string | null) =>
+    ["reports", "cashVariance", JSON.stringify(period), deviceId ?? "store"] as const,
   reportDevices: ["reports", "devices"] as const,
   orderHistory: (filter: OrderFilter) => ["orders", "history", JSON.stringify(filter)] as const,
   orderReceipt: (id: string) => ["orders", "receipt", id] as const,
@@ -1026,6 +1035,45 @@ export function useReportVoids(period: Period, deviceId: string | null) {
 
 export function useReportDevices() {
   return useQuery({ queryKey: queryKeys.reportDevices, queryFn: () => unwrap(commands.reportDevices()) });
+}
+
+export function useReportStaffPerformance(period: Period, deviceId: string | null) {
+  return useQuery({
+    queryKey: queryKeys.reportStaffPerformance(period, deviceId),
+    queryFn: () => unwrap(commands.reportStaffPerformance(period, deviceId)),
+  });
+}
+
+export function useReportReturns(period: Period, deviceId: string | null) {
+  return useQuery({
+    queryKey: queryKeys.reportReturns(period, deviceId),
+    queryFn: () => unwrap(commands.reportReturns(period, deviceId)),
+  });
+}
+
+export function useReportHourlySales(period: Period, deviceId: string | null) {
+  return useQuery({
+    queryKey: queryKeys.reportHourlySales(period, deviceId),
+    queryFn: () => unwrap(commands.reportHourlySales(period, deviceId)),
+  });
+}
+
+export function useReportStockHealth(deadDays = 30) {
+  return useQuery({
+    queryKey: queryKeys.reportStockHealth(deadDays),
+    queryFn: () => unwrap(commands.reportStockHealth(deadDays)),
+  });
+}
+
+export function useReportCashVariance(period: Period, deviceId: string | null) {
+  return useQuery({
+    queryKey: queryKeys.reportCashVariance(period, deviceId),
+    queryFn: () => unwrap(commands.reportCashVariance(period, deviceId)),
+  });
+}
+
+export function exportPdfBytes(defaultName: string, bytes: Uint8Array): Promise<string | null> {
+  return unwrap(commands.exportPdfBytes(defaultName, Array.from(bytes)));
 }
 
 /** Settings → Maintenance: recompute every derived table (then every screen refreshes). */

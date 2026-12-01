@@ -103,5 +103,63 @@
     "last30": "පසුගිය දින 30",
     "thisYear": "මෙම වර්ෂය මාසය අනුව",
     "thisMonth": "මෙම මාසය"
+  },
+  "printReceipt": "රිසිට් මුද්‍රණය",
+  "receiptPreview": "රිසිට් පෙරදසුන",
+  "printSent": "රිසිට් මුද්‍රණ යන්ත්‍රයට යවන ලදී.",
+  "exportPdf": "A4 PDF ලෙස සුරකින්න",
+  "pdfSaved": "PDF ගොනුව {{path}} හි සුරකින ලදී",
+  "pdfFailed": "PDF ගොනුව සෑදීමට නොහැකි විය.",
+  "staffReport": {
+    "title": "සේවක විකුණුම් වාර්තාව",
+    "staff": "සේවකයා",
+    "bills": "බිල්",
+    "items": "අයිතම",
+    "discounts": "වට්ටම්",
+    "netSales": "ශුද්ධ විකුණුම්",
+    "avgBill": "සාමාන්‍ය බිල",
+    "voids": "අවලංගු"
+  },
+  "returnsReport": {
+    "title": "භාණ්ඩ හුවමාරු වාර්තාව",
+    "exchanges": "හුවමාරු",
+    "units": "ආපසු ඒකක",
+    "totalCredit": "හුවමාරු වටිනාකම",
+    "late": "පරක්කු (>දින 7)",
+    "product": "ආපසු දුන් භාණ්ඩය",
+    "qty": "ප්‍රමාණය",
+    "credit": "වටිනාකම"
+  },
+  "hourlyReport": {
+    "title": "වැඩිම විකුණුම් ඇති වේලාවන්",
+    "peak": "උපරිමය: {{hour}} ({{amount}})",
+    "netSales": "ශුද්ධ විකුණුම්"
+  },
+  "stockHealth": {
+    "title": "තොග සෞඛ්‍යය සහ අලෙවි නොවූ තොග (Dead Stock)",
+    "lowTab": "අඩු සහ අවසන් තොග",
+    "deadTab": "අලෙවි නොවූ (දින 30+)",
+    "outOfStock": "තොග අවසන්",
+    "lowStock": "අඩු තොග (1–5)",
+    "deadStock": "අලෙවි නොවූ (දින 30+)",
+    "deadValue": "සිරවූ තොග වටිනාකම",
+    "product": "භාණ්ඩය",
+    "onHand": "තොගයේ",
+    "value": "පිරිවැය වටිනාකම",
+    "lastSold": "අවසන් විකුණුම",
+    "never": "කිසිදා නැත"
+  },
+  "cashReport": {
+    "title": "ලාච්චු අඩු/වැඩි සහ Pay-in/out වාර්තාව",
+    "shifts": "වැසූ මුර (අඩු/වැඩි)",
+    "netVariance": "ශුද්ධ වෙනස",
+    "totalPayInOut": "Pay-in / Pay-out",
+    "noSale": "No-sale විවෘත කිරීම්",
+    "date": "දිනය",
+    "counter": "කවුන්ටරය",
+    "staff": "විවෘත කළේ",
+    "payIn": "Pay in",
+    "payOut": "Pay out",
+    "variance": "වෙනස"
   }
 }

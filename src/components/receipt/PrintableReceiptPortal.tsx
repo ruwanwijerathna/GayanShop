@@ -16,6 +16,7 @@ import {
   ReturnExchangeTemplate,
   SaleReceiptTemplate,
   ZReportTemplate,
+  ReportReceiptTemplate,
 } from "./templates";
 import type { PrintableItem } from "./types";
 
@@ -102,6 +103,10 @@ function renderTemplate(
     case "estimate":
       return (
         <EstimateTemplate data={item.data} logo={logo} logoDataUrl={logoDataUrl} storeName={storeName} />
+      );
+    case "report_summary":
+      return (
+        <ReportReceiptTemplate data={item.data} logo={logo} logoDataUrl={logoDataUrl} storeName={storeName} />
       );
   }
 }

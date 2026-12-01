@@ -61,3 +61,29 @@ pub async fn export_csv(
     emit_changed(&app, &["audit_logs"]);
     Ok(out)
 }
+
+/// Save a generated PDF byte buffer using the native OS Save dialog; returns the path or `None` if cancelled.
+#[tauri::command]
+#[specta::specta]
+pub async fn export_pdf_bytes(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    default_name: String,
+    bytes: Vec<u8>,
+) -> AppResult<Option<String>> {
+    require(&state.auth, state.clock.as_ref(), Perm::REPORT_SALES, "export_pdf", None)?;
+    let (tx, rx) = oneshot::channel();
+    app.dialog()
+        .file()
+        .set_file_name(&default_name)
+        .add_filter("PDF", &["pdf"])
+        .save_file(move |file| {
+            let _ = tx.send(file.and_then(|f| f.into_path().ok()));
+        });
+    let picked = rx.await.map_err(|_| AppError::internal("save dialog closed"))?;
+    let Some(path) = picked else {
+        return Ok(None);
+    };
+    tokio::fs::write(&path, bytes).await.map_err(|e| AppError::internal(e.to_string()))?;
+    Ok(Some(path.display().to_string()))
+}

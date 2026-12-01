@@ -7,8 +7,9 @@ use tauri::{AppHandle, State};
 use super::{emit_changed, session, write_ctx};
 use crate::auth::guard::require;
 use crate::db::repo::reports::{
-    self, BatchSellThrough, PeriodReport, RebuildReport, ReportDevice, SalesByRow, SalesDimension, TrendPoint,
-    TrendSeries, VoidReport,
+    self, BatchSellThrough, CashVarianceReport, HourlySalesRow, PeriodReport, RebuildReport, ReportDevice,
+    ReturnsReport, SalesByRow, SalesDimension, StaffPerformanceRow, StockHealthReport, TrendPoint, TrendSeries,
+    VoidReport,
 };
 use crate::domain::period::{Granularity, Period};
 use crate::domain::permissions::Perm;
@@ -125,4 +126,65 @@ pub async fn rebuild_derived(app: AppHandle, state: State<'_, AppState>) -> AppR
     let r = reports::rebuild_derived(&state.db, &write_ctx(&state)?, &actor).await?;
     emit_changed(&app, &["orders", "products", "stock_movements", "customers", "quick_sale_links", "audit_logs"]);
     Ok(r)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn report_staff_performance(
+    state: State<'_, AppState>,
+    period: Period,
+    device_id: Option<String>,
+) -> AppResult<Vec<StaffPerformanceRow>> {
+    viewer(&state)?;
+    let identity = state.identity()?.ok_or(AppError::NotInitialized)?;
+    reports::staff_performance(&state.db.pool, &identity.calendar, &period, device_id.as_deref()).await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn report_returns(
+    state: State<'_, AppState>,
+    period: Period,
+    device_id: Option<String>,
+) -> AppResult<ReturnsReport> {
+    viewer(&state)?;
+    let identity = state.identity()?.ok_or(AppError::NotInitialized)?;
+    reports::returns_summary(&state.db.pool, &identity.calendar, &period, device_id.as_deref()).await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn report_hourly_sales(
+    state: State<'_, AppState>,
+    period: Period,
+    device_id: Option<String>,
+) -> AppResult<Vec<HourlySalesRow>> {
+    viewer(&state)?;
+    let identity = state.identity()?.ok_or(AppError::NotInitialized)?;
+    reports::hourly_sales(&state.db.pool, &identity.calendar, &period, device_id.as_deref()).await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn report_stock_health(
+    state: State<'_, AppState>,
+    dead_days: Option<u32>,
+) -> AppResult<StockHealthReport> {
+    let costs = viewer(&state)?;
+    let identity = state.identity()?.ok_or(AppError::NotInitialized)?;
+    let today = identity.calendar.business_date(state.clock.now()).format("%Y-%m-%d").to_string();
+    reports::stock_health(&state.db.pool, &identity.store_id, &today, dead_days.unwrap_or(30).max(1) as i64, costs)
+        .await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn report_cash_variance(
+    state: State<'_, AppState>,
+    period: Period,
+    device_id: Option<String>,
+) -> AppResult<CashVarianceReport> {
+    viewer(&state)?;
+    let identity = state.identity()?.ok_or(AppError::NotInitialized)?;
+    reports::cash_variance(&state.db.pool, &identity.calendar, &period, device_id.as_deref()).await
 }

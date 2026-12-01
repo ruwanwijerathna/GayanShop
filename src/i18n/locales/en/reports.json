@@ -103,5 +103,63 @@
     "last30": "Last 30 days",
     "thisYear": "This year by month",
     "thisMonth": "This month"
+  },
+  "printReceipt": "Print receipt",
+  "receiptPreview": "Receipt Preview",
+  "printSent": "Sent to receipt printer.",
+  "exportPdf": "Export A4 PDF",
+  "pdfSaved": "PDF saved to {{path}}",
+  "pdfFailed": "Could not export PDF.",
+  "staffReport": {
+    "title": "Staff & Salesperson Performance",
+    "staff": "Staff",
+    "bills": "Bills",
+    "items": "Items",
+    "discounts": "Discounts",
+    "netSales": "Net sales",
+    "avgBill": "Avg bill",
+    "voids": "Voids"
+  },
+  "returnsReport": {
+    "title": "Returns & Exchanges",
+    "exchanges": "Exchanges",
+    "units": "Returned units",
+    "totalCredit": "Exchange credit",
+    "late": "Late (>7d)",
+    "product": "Returned item",
+    "qty": "Qty",
+    "credit": "Credit"
+  },
+  "hourlyReport": {
+    "title": "Peak Hours / Hourly Sales",
+    "peak": "Peak: {{hour}} ({{amount}})",
+    "netSales": "Net sales"
+  },
+  "stockHealth": {
+    "title": "Stock Health & Slow-Moving (Dead Stock)",
+    "lowTab": "Low & Out of stock",
+    "deadTab": "Dead stock (30d+)",
+    "outOfStock": "Out of stock",
+    "lowStock": "Low stock (1–5)",
+    "deadStock": "Dead stock (30d+)",
+    "deadValue": "Dead stock value",
+    "product": "Product",
+    "onHand": "On hand",
+    "value": "Cost value",
+    "lastSold": "Last sold",
+    "never": "Never"
+  },
+  "cashReport": {
+    "title": "Cash Variance & Drawer Movements",
+    "shifts": "Closed shifts (Short/Over)",
+    "netVariance": "Net variance",
+    "totalPayInOut": "Pay-in / Pay-out",
+    "noSale": "No-sale opens",
+    "date": "Date",
+    "counter": "Counter",
+    "staff": "Opened by",
+    "payIn": "Pay in",
+    "payOut": "Pay out",
+    "variance": "Variance"
   }
 }

@@ -170,11 +170,18 @@ export const commands = {
 	reportDevices: () => typedError<ReportDevice[], AppError>(__TAURI_INVOKE("report_devices")),
 	/**  Units only (no cost), so `REPORT_SALES` is enough. */
 	reportBatchSellThrough: () => typedError<BatchSellThrough[], AppError>(__TAURI_INVOKE("report_batch_sell_through")),
+	reportStaffPerformance: (period: Period, deviceId: string | null) => typedError<StaffPerformanceRow_Serialize[], AppError>(__TAURI_INVOKE("report_staff_performance", { period, deviceId })),
+	reportReturns: (period: Period, deviceId: string | null) => typedError<ReturnsReport_Serialize, AppError>(__TAURI_INVOKE("report_returns", { period, deviceId })),
+	reportHourlySales: (period: Period, deviceId: string | null) => typedError<HourlySalesRow[], AppError>(__TAURI_INVOKE("report_hourly_sales", { period, deviceId })),
+	reportStockHealth: (deadDays: number | null) => typedError<StockHealthReport_Serialize, AppError>(__TAURI_INVOKE("report_stock_health", { deadDays })),
+	reportCashVariance: (period: Period, deviceId: string | null) => typedError<CashVarianceReport, AppError>(__TAURI_INVOKE("report_cash_variance", { period, deviceId })),
 	/**  Settings → Maintenance: recompute every derived table from the base tables. */
 	rebuildDerived: () => typedError<RebuildReport, AppError>(__TAURI_INVOKE("rebuild_derived")),
 	/**  The native folder picker; `None` when the user cancels. */
 	exportPickFolder: () => typedError<string | null, AppError>(__TAURI_INVOKE("export_pick_folder")),
 	exportCsv: (kind: ExportKind, period: Period, destDir: string) => typedError<ExportOutcome, AppError>(__TAURI_INVOKE("export_csv", { kind, period, destDir })),
+	/**  Save a generated PDF byte buffer using the native OS Save dialog; returns the path or `None` if cancelled. */
+	exportPdfBytes: (defaultName: string, bytes: number[]) => typedError<string | null, AppError>(__TAURI_INVOKE("export_pdf_bytes", { defaultName, bytes })),
 	orderHistory: (filter: OrderFilter_Deserialize, cursor: OrderCursor | null, limit: number) => typedError<OrderPage_Serialize, AppError>(__TAURI_INVOKE("order_history", { filter, cursor, limit })),
 	orderReceipt: (orderId: string) => typedError<ReceiptData_Serialize, AppError>(__TAURI_INVOKE("order_receipt", { orderId })),
 	printerStatus: () => typedError<PrinterStatusView_Serialize, AppError>(__TAURI_INVOKE("printer_status")),
@@ -777,6 +784,31 @@ export type CashSession_Serialize = {
 	counted_cash: number | null,
 	variance: number | null,
 	close_note: string | null,
+};
+
+export type CashVarianceReport = {
+	session_count: number,
+	short_count: number,
+	over_count: number,
+	total_variance: number,
+	total_pay_in: number,
+	total_pay_out: number,
+	no_sale_count: number,
+	sessions: CashVarianceRow[],
+};
+
+export type CashVarianceRow = {
+	session_id: string,
+	business_date: string,
+	device_code: string,
+	opened_by_name: string,
+	opening_float: number,
+	expected_cash: number,
+	counted_cash: number,
+	variance: number,
+	pay_in: number,
+	pay_out: number,
+	no_sale_count: number,
 };
 
 export type Category = Category_Serialize | Category_Deserialize;
@@ -1557,6 +1589,12 @@ export type HistoryPage_Deserialize = {
 export type HistoryPage_Serialize = {
 	rows: HistoryOrder_Serialize[],
 	next_cursor: HistoryCursor | null,
+};
+
+export type HourlySalesRow = {
+	hour: number,
+	sales_count: number,
+	net_sales: number,
 };
 
 /**  A backup file, checked. */
@@ -2669,6 +2707,40 @@ export type RestoreStatus_Serialize = {
 	device_code: string | null,
 };
 
+export type ReturnedProductRow = ReturnedProductRow_Serialize | ReturnedProductRow_Deserialize;
+
+export type ReturnedProductRow_Deserialize = {
+	product_id?: string | null,
+	product_name: string,
+	qty: number,
+	credit: number,
+};
+
+export type ReturnedProductRow_Serialize = {
+	product_id: string | null,
+	product_name: string,
+	qty: number,
+	credit: number,
+};
+
+export type ReturnsReport = ReturnsReport_Serialize | ReturnsReport_Deserialize;
+
+export type ReturnsReport_Deserialize = {
+	exchange_count: number,
+	returned_items: number,
+	exchange_credit: number,
+	late_exchanges: number,
+	top_products: ReturnedProductRow_Deserialize[],
+};
+
+export type ReturnsReport_Serialize = {
+	exchange_count: number,
+	returned_items: number,
+	exchange_credit: number,
+	late_exchanges: number,
+	top_products: ReturnedProductRow_Serialize[],
+};
+
 export type Role = {
 	id: string,
 	name: string,
@@ -2878,6 +2950,36 @@ export type StaffMember_Serialize = {
 	staff_no: number | null,
 };
 
+export type StaffPerformanceRow = StaffPerformanceRow_Serialize | StaffPerformanceRow_Deserialize;
+
+export type StaffPerformanceRow_Deserialize = {
+	staff_id: string,
+	staff_no?: number | null,
+	staff_name: string,
+	sales_count: number,
+	items_sold: number,
+	gross_sales: number,
+	discounts: number,
+	net_sales: number,
+	avg_basket: number,
+	void_count: number,
+	void_value: number,
+};
+
+export type StaffPerformanceRow_Serialize = {
+	staff_id: string,
+	staff_no: number | null,
+	staff_name: string,
+	sales_count: number,
+	items_sold: number,
+	gross_sales: number,
+	discounts: number,
+	net_sales: number,
+	avg_basket: number,
+	void_count: number,
+	void_value: number,
+};
+
 export type StaffSales = {
 	staff_id: string,
 	/**  The business date the figures are relative to. */
@@ -2954,6 +3056,50 @@ export type StockChange = {
 	/**  Σ qty × layer cost (negative for a write-off). */
 	cost_delta: number,
 	on_hand_after: number,
+};
+
+export type StockHealthReport = StockHealthReport_Serialize | StockHealthReport_Deserialize;
+
+export type StockHealthReport_Deserialize = {
+	out_of_stock_count: number,
+	low_stock_count: number,
+	dead_stock_count: number,
+	dead_stock_value?: number | null,
+	low_stock: StockHealthRow_Deserialize[],
+	dead_stock: StockHealthRow_Deserialize[],
+};
+
+export type StockHealthReport_Serialize = {
+	out_of_stock_count: number,
+	low_stock_count: number,
+	dead_stock_count: number,
+	dead_stock_value: number | null,
+	low_stock: StockHealthRow_Serialize[],
+	dead_stock: StockHealthRow_Serialize[],
+};
+
+export type StockHealthRow = StockHealthRow_Serialize | StockHealthRow_Deserialize;
+
+export type StockHealthRow_Deserialize = {
+	product_id: string,
+	name: string,
+	sku?: string | null,
+	category_name?: string | null,
+	on_hand: number,
+	unit_cost?: number | null,
+	stock_value?: number | null,
+	last_sold_date?: string | null,
+};
+
+export type StockHealthRow_Serialize = {
+	product_id: string,
+	name: string,
+	sku: string | null,
+	category_name: string | null,
+	on_hand: number,
+	unit_cost: number | null,
+	stock_value: number | null,
+	last_sold_date: string | null,
 };
 
 /**  What the stock is worth (doc §5): Σ max(on_hand, 0) × layer cost, and × today's price at retail. */

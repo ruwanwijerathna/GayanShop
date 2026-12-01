@@ -1,6 +1,12 @@
 import type {
+  CashVarianceReport,
+  FinancialSummary_Serialize as FinancialSummary,
+  HourlySalesRow,
   Logo,
   ReceiptData_Serialize as ReceiptData,
+  ReturnsReport_Serialize as ReturnsReport,
+  StaffPerformanceRow_Serialize as StaffPerformanceRow,
+  StockHealthReport_Serialize as StockHealthReport,
   ZReport_Serialize as ZReportData,
 } from "@/db/bindings";
 
@@ -38,6 +44,44 @@ export interface EstimatePrintData {
   store_name?: string;
 }
 
+export type ReportPrintPayload =
+  | {
+      section: "pnl";
+      periodLabel: string;
+      scopeLabel: string;
+      current: FinancialSummary;
+    }
+  | {
+      section: "staff";
+      periodLabel: string;
+      scopeLabel: string;
+      rows: StaffPerformanceRow[];
+    }
+  | {
+      section: "returns";
+      periodLabel: string;
+      scopeLabel: string;
+      report: ReturnsReport;
+    }
+  | {
+      section: "hourly";
+      periodLabel: string;
+      scopeLabel: string;
+      rows: HourlySalesRow[];
+    }
+  | {
+      section: "stock";
+      periodLabel: string;
+      scopeLabel: string;
+      report: StockHealthReport;
+    }
+  | {
+      section: "cash_variance";
+      periodLabel: string;
+      scopeLabel: string;
+      report: CashVarianceReport;
+    };
+
 export type PrintableItem =
   | {
       type: "sale";
@@ -72,6 +116,13 @@ export type PrintableItem =
   | {
       type: "estimate";
       data: EstimatePrintData;
+      logo?: Logo | null;
+      logoDataUrl?: string | null;
+      storeName?: string;
+    }
+  | {
+      type: "report_summary";
+      data: ReportPrintPayload;
       logo?: Logo | null;
       logoDataUrl?: string | null;
       storeName?: string;
