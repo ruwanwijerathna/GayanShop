@@ -155,10 +155,24 @@ function Pnl({
           const cur = l.get(current);
           const prev = previous ? l.get(previous) : null;
           const change = cur !== null && prev !== null ? changeBp(cur, prev) : null;
+          const isNetProfit = l.key === "net_profit";
           return (
-            <TableRow key={l.key} className={cn(l.strong && "bg-muted/20 font-semibold")}>
-              <TableCell className="px-4 py-2.5">{t(`metrics.${l.key}`)}</TableCell>
-              <TableCell className="px-4 py-2.5 text-right font-mono tabular-nums">
+            <TableRow
+              key={l.key}
+              className={cn(
+                l.strong && "bg-muted/20 font-semibold",
+                isNetProfit && "bg-muted/40 font-bold",
+              )}
+            >
+              <TableCell className={cn("px-4 py-2.5", isNetProfit && "py-3 text-base sm:text-lg")}>
+                {t(`metrics.${l.key}`)}
+              </TableCell>
+              <TableCell
+                className={cn(
+                  "px-4 py-2.5 text-right font-mono tabular-nums",
+                  isNetProfit && "py-3 text-base sm:text-lg",
+                )}
+              >
                 {fmt(cur, l.money)}
               </TableCell>
               {previous && (
