@@ -1,6 +1,7 @@
 // Report period picker (doc §5.2): day, week, month, year, all time or a custom inclusive range. Rust
 // resolves the period against the store calendar (week start, business dates), so this only builds it.
 import { useTranslation } from "react-i18next";
+import { DatePickerField, MonthPickerField } from "@/components/common/DatePicker";
 import { SelectField } from "@/components/common/SelectField";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -84,41 +85,37 @@ export function PeriodPicker({
         {value.kind === "day" && (
           <div className="flex flex-col gap-2">
             {!compact && <Label htmlFor="period-day">{t("period.date")}</Label>}
-            <Input
+            <DatePickerField
               id="period-day"
-              type="date"
               aria-label={t("period.date")}
-              className={inputClass}
+              className={cn(inputClass, "w-44")}
               value={value.date}
-              onChange={(e) => setDate(e.target.value, (date) => ({ kind: "day", date }))}
+              onChange={(d) => setDate(d, (date) => ({ kind: "day", date }))}
             />
           </div>
         )}
         {value.kind === "week" && (
           <div className="flex flex-col gap-2">
             {!compact && <Label htmlFor="period-week">{t("period.weekOf")}</Label>}
-            <Input
+            <DatePickerField
               id="period-week"
-              type="date"
               aria-label={t("period.weekOf")}
-              className={inputClass}
+              className={cn(inputClass, "w-44")}
               value={value.any_date}
-              onChange={(e) => setDate(e.target.value, (any_date) => ({ kind: "week", any_date }))}
+              onChange={(d) => setDate(d, (any_date) => ({ kind: "week", any_date }))}
             />
           </div>
         )}
         {value.kind === "month" && (
           <div className="flex flex-col gap-2">
             {!compact && <Label htmlFor="period-month">{t("period.month")}</Label>}
-            <Input
+            <MonthPickerField
               id="period-month"
-              type="month"
               aria-label={t("period.month")}
-              className={inputClass}
+              className={cn(inputClass, "w-40")}
               value={`${value.year}-${String(value.month).padStart(2, "0")}`}
-              onChange={(e) => {
-                if (/^\d{4}-\d{2}$/.test(e.target.value))
-                  onChange({ kind: "month", ...yearMonth(`${e.target.value}-01`) });
+              onChange={(m) => {
+                if (/^\d{4}-\d{2}$/.test(m)) onChange({ kind: "month", ...yearMonth(`${m}-01`) });
               }}
             />
           </div>
@@ -143,25 +140,23 @@ export function PeriodPicker({
           <>
             <div className="flex flex-col gap-2">
               {!compact && <Label htmlFor="period-from">{t("period.from")}</Label>}
-              <Input
+              <DatePickerField
                 id="period-from"
-                type="date"
                 aria-label={t("period.from")}
-                className={inputClass}
+                className={cn(inputClass, "w-44")}
                 value={value.from}
-                onChange={(e) => setDate(e.target.value, (from) => ({ ...value, from }))}
+                onChange={(d) => setDate(d, (from) => ({ ...value, from }))}
               />
             </div>
             {compact && <span className="text-muted-foreground">–</span>}
             <div className="flex flex-col gap-2">
               {!compact && <Label htmlFor="period-to">{t("period.to")}</Label>}
-              <Input
+              <DatePickerField
                 id="period-to"
-                type="date"
                 aria-label={t("period.to")}
-                className={inputClass}
+                className={cn(inputClass, "w-44")}
                 value={value.to}
-                onChange={(e) => setDate(e.target.value, (to) => ({ ...value, to }))}
+                onChange={(d) => setDate(d, (to) => ({ ...value, to }))}
               />
             </div>
           </>

@@ -15,6 +15,7 @@ import {
 import { FileText, History as HistoryIcon, Search, X } from "lucide-react";
 import { useMemo, useState, type KeyboardEvent } from "react";
 import { useTranslation } from "react-i18next";
+import { DatePickerField } from "@/components/common/DatePicker";
 import { SelectField } from "@/components/common/SelectField";
 import { DataTableColumnHeader } from "@/components/data-table/DataTableColumnHeader";
 import { DataTablePagination } from "@/components/data-table/DataTablePagination";
@@ -441,29 +442,29 @@ function History({ today }: { today: string }) {
             <div className="grid gap-3 sm:grid-cols-2 md:max-w-md">
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="history-from">{t("history.from")}</Label>
-                <Input
+                <DatePickerField
                   id="history-from"
-                  type="date"
+                  allowClear
                   className={`${FIELD} rounded-xl bg-background`}
                   value={from}
                   max={to || today}
-                  onChange={(e) => {
-                    setFrom(e.target.value);
+                  onChange={(v) => {
+                    setFrom(v);
                     resetPage();
                   }}
                 />
               </div>
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="history-to">{t("history.to")}</Label>
-                <Input
+                <DatePickerField
                   id="history-to"
-                  type="date"
+                  allowClear
                   className={`${FIELD} rounded-xl bg-background`}
                   value={to}
                   min={from || undefined}
                   max={today}
-                  onChange={(e) => {
-                    setTo(e.target.value);
+                  onChange={(v) => {
+                    setTo(v);
                     resetPage();
                   }}
                 />

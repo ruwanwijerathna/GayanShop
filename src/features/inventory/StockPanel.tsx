@@ -4,9 +4,9 @@ import { Scale, TriangleAlert } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useSession } from "@/app/session";
+import { DatePickerField } from "@/components/common/DatePicker";
 import { StockErrorText } from "@/components/stock/useApprovedStock";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { Perm, ValuationGroup } from "@/db/bindings";
 import { useOversoldLayers, useStockValuation } from "@/db/hooks";
@@ -134,12 +134,12 @@ function ValuationTab() {
       <div className="flex flex-wrap items-end gap-3">
         <div className="flex flex-col gap-2">
           <Label htmlFor="valuation-date">{t("valuation.asOf")}</Label>
-          <Input
+          <DatePickerField
             id="valuation-date"
-            type="date"
+            allowClear
             className={`${FIELD} w-48`}
             value={date}
-            onChange={(e) => setDate(e.target.value)}
+            onChange={setDate}
           />
         </div>
         <Button type="button" size="pos" variant="outline" disabled={date === ""} onClick={() => setDate("")}>

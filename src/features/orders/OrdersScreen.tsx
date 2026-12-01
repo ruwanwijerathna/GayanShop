@@ -19,6 +19,7 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react"
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { Can } from "@/components/auth/Can";
+import { DatePickerField } from "@/components/common/DatePicker";
 import { SelectField } from "@/components/common/SelectField";
 import { DataTableColumnHeader } from "@/components/data-table/DataTableColumnHeader";
 import { DataTablePagination } from "@/components/data-table/DataTablePagination";
@@ -542,15 +543,14 @@ function Bills({ today, scanned }: { today: string; scanned: ScannedBill | null 
                   options={QUICK.map((q) => ({ value: q, label: t(`period.${q}`) }))}
                 />
                 {quick === "date" && (
-                  <Input
-                    type="date"
+                  <DatePickerField
                     aria-label={t("period.date")}
-                    className="h-12 w-auto rounded-xl bg-background text-base"
+                    className="h-12 w-44 rounded-xl bg-background text-base"
                     value={picked}
                     max={today}
-                    onChange={(e) => {
-                      if (DATE.test(e.target.value)) {
-                        setPicked(e.target.value);
+                    onChange={(v) => {
+                      if (DATE.test(v)) {
+                        setPicked(v);
                         resetPage();
                       }
                     }}

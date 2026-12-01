@@ -35,6 +35,7 @@ import {
 } from "@/db/hooks";
 import { translateError } from "@/i18n";
 import { formatMoney, parseMajor, toMajorInput } from "@/lib/money";
+import { DatePickerField } from "@/components/common/DatePicker";
 import { SelectField } from "@/components/common/SelectField";
 import { Checkbox } from "@/components/ui/checkbox";
 
@@ -171,14 +172,13 @@ function ExpenseDialog({
           </div>
           <div className="flex flex-col gap-2">
             <Label htmlFor="exp-date">{t("fields.date")}</Label>
-            <Input
+            <DatePickerField
               id="exp-date"
-              type="date"
               className={FIELD}
               max={today}
               disabled={locked || drawer}
               value={drawer ? today : date}
-              onChange={(e) => setDate(e.target.value)}
+              onChange={setDate}
             />
           </div>
           {!editing && (
