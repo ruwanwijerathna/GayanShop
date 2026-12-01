@@ -112,67 +112,77 @@ function Pnl({ current, previous }: { current: FinancialSummary; previous: Finan
   const { t } = useTranslation("reports");
   const lines = LINES.filter((l) => l.get(current) !== null);
   return (
-    <table className="w-full text-left text-sm" aria-label={t("pnl.title")}>
-      <thead className="border-b border-border/60 text-xs uppercase tracking-wide text-muted-foreground">
-        <tr>
-          <th className="py-2.5 font-medium">{t("pnl.metric")}</th>
-          <th className="text-right font-medium">{t("pnl.current")}</th>
-          {previous && <th className="text-right font-medium">{t("pnl.previous")}</th>}
-          {previous && <th className="text-right font-medium">{t("pnl.change")}</th>}
-        </tr>
-      </thead>
-      <tbody className="divide-y divide-border/50">
+    <Table aria-label={t("pnl.title")}>
+      <TableHeader className="bg-muted/40">
+        <TableRow>
+          <TableHead className="px-4 py-2.5 font-semibold">{t("pnl.metric")}</TableHead>
+          <TableHead className="px-4 py-2.5 text-right font-semibold">{t("pnl.current")}</TableHead>
+          {previous && (
+            <TableHead className="px-4 py-2.5 text-right font-semibold">{t("pnl.previous")}</TableHead>
+          )}
+          {previous && (
+            <TableHead className="px-4 py-2.5 text-right font-semibold">{t("pnl.change")}</TableHead>
+          )}
+        </TableRow>
+      </TableHeader>
+      <TableBody>
         {lines.map((l) => {
           const cur = l.get(current);
           const prev = previous ? l.get(previous) : null;
           const change = cur !== null && prev !== null ? changeBp(cur, prev) : null;
           return (
-            <tr key={l.key} className={cn("h-10", l.strong && "font-semibold")}>
-              <td>{t(`metrics.${l.key}`)}</td>
-              <td className="text-right font-mono tabular-nums">{fmt(cur, l.money)}</td>
+            <TableRow key={l.key} className={cn(l.strong && "bg-muted/20 font-semibold")}>
+              <TableCell className="px-4 py-2.5">{t(`metrics.${l.key}`)}</TableCell>
+              <TableCell className="px-4 py-2.5 text-right font-mono tabular-nums">
+                {fmt(cur, l.money)}
+              </TableCell>
               {previous && (
-                <td className="text-right font-mono tabular-nums text-muted-foreground">
+                <TableCell className="px-4 py-2.5 text-right font-mono tabular-nums text-muted-foreground">
                   {fmt(prev, l.money)}
-                </td>
+                </TableCell>
               )}
               {previous && (
-                <td
+                <TableCell
                   className={cn(
-                    "text-right font-mono tabular-nums",
+                    "px-4 py-2.5 text-right font-mono tabular-nums",
                     change !== null && change < 0 && "text-destructive",
                     change !== null && change > 0 && "text-success-foreground",
                   )}
                 >
                   {change === null ? "—" : formatBp(change)}
-                </td>
+                </TableCell>
               )}
-            </tr>
+            </TableRow>
           );
         })}
         {current.gross_margin_bp !== null && (
-          <tr className="h-10">
-            <td>{t("metrics.gross_margin")}</td>
-            <td className="text-right font-mono tabular-nums">{formatBp(current.gross_margin_bp)}</td>
+          <TableRow>
+            <TableCell className="px-4 py-2.5">{t("metrics.gross_margin")}</TableCell>
+            <TableCell className="px-4 py-2.5 text-right font-mono tabular-nums">
+              {formatBp(current.gross_margin_bp)}
+            </TableCell>
             {previous && (
-              <td className="text-right font-mono tabular-nums text-muted-foreground">
+              <TableCell className="px-4 py-2.5 text-right font-mono tabular-nums text-muted-foreground">
                 {previous.gross_margin_bp === null ? "—" : formatBp(previous.gross_margin_bp)}
-              </td>
+              </TableCell>
             )}
-            {previous && <td />}
-          </tr>
+            {previous && <TableCell className="px-4 py-2.5" />}
+          </TableRow>
         )}
-        <tr className="h-10">
-          <td>{t("metrics.customer_attached")}</td>
-          <td className="text-right font-mono tabular-nums">{formatBp(current.customer_attached_bp)}</td>
+        <TableRow>
+          <TableCell className="px-4 py-2.5">{t("metrics.customer_attached")}</TableCell>
+          <TableCell className="px-4 py-2.5 text-right font-mono tabular-nums">
+            {formatBp(current.customer_attached_bp)}
+          </TableCell>
           {previous && (
-            <td className="text-right font-mono tabular-nums text-muted-foreground">
+            <TableCell className="px-4 py-2.5 text-right font-mono tabular-nums text-muted-foreground">
               {formatBp(previous.customer_attached_bp)}
-            </td>
+            </TableCell>
           )}
-          {previous && <td />}
-        </tr>
-      </tbody>
-    </table>
+          {previous && <TableCell className="px-4 py-2.5" />}
+        </TableRow>
+      </TableBody>
+    </Table>
   );
 }
 
@@ -537,46 +547,53 @@ function Reports({ today }: { today: string }) {
       <ErrorText error={summary.error} />
 
       {s && (
-        <div className="grid gap-5 xl:grid-cols-[1fr_24rem]">
-          <section
-            className="flex flex-col gap-3 rounded-xl border border-border bg-card p-5 shadow-sm"
-            aria-label={t("pnl.title")}
-          >
-            <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-border/60 pb-3">
-              <h2 className="text-lg font-semibold">{t("pnl.title")}</h2>
-              <span className="rounded-full bg-muted px-3 py-0.5 font-mono text-xs text-muted-foreground">
-                {s.current.range.from ? `${s.current.range.from} – ${s.current.range.to}` : t("allTime")}
-              </span>
-            </div>
-            <Pnl current={s.current} previous={s.previous} />
-            {s.current.cogs === null && <p className="text-xs text-muted-foreground">{t("noCosts")}</p>}
-            {s.current.unknown_cost_net > 0 && s.current.cogs !== null && (
-              <p className="text-xs text-muted-foreground">{t("unknownCostNote")}</p>
-            )}
+        <div className="grid gap-5 items-start xl:grid-cols-[1fr_24rem]">
+          <section aria-label={t("pnl.title")}>
+            <Card className="gap-0 overflow-hidden py-0 shadow-sm">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 p-4">
+                <h2 className="text-lg font-semibold">{t("pnl.title")}</h2>
+                <span className="rounded-full bg-muted px-3 py-0.5 font-mono text-xs text-muted-foreground">
+                  {s.current.range.from ? `${s.current.range.from} – ${s.current.range.to}` : t("allTime")}
+                </span>
+              </div>
+              <div className="overflow-x-auto">
+                <Pnl current={s.current} previous={s.previous} />
+              </div>
+              {(s.current.cogs === null ||
+                (s.current.unknown_cost_net > 0 && s.current.cogs !== null)) && (
+                <div className="flex flex-col gap-1 border-t border-border/60 px-4 py-3 text-xs text-muted-foreground">
+                  {s.current.cogs === null && <p>{t("noCosts")}</p>}
+                  {s.current.unknown_cost_net > 0 && s.current.cogs !== null && (
+                    <p>{t("unknownCostNote")}</p>
+                  )}
+                </div>
+              )}
+            </Card>
           </section>
 
-          <section
-            className="flex flex-col gap-3 rounded-xl border border-border bg-card p-5 shadow-sm"
-            aria-label={t("payments.title")}
-          >
-            <h2 className="border-b border-border/60 pb-3 text-lg font-semibold">{t("payments.title")}</h2>
-            {s.current.payments.length === 0 ? (
-              <p className="text-sm text-muted-foreground">{t("empty")}</p>
-            ) : (
-              <ul className="divide-y divide-border/50 text-sm">
-                {s.current.payments.map((p) => (
-                  <li key={p.method} className="flex h-10 items-center gap-2">
-                    <span className="flex-1 font-medium">
-                      {t(`payments.methods.${p.method}`, { defaultValue: p.method })}
-                    </span>
-                    <span className="font-mono text-xs text-muted-foreground">×{p.count}</span>
-                    <span className="w-32 text-right font-mono font-medium tabular-nums">
-                      {formatMoney(p.amount)}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
+          <section aria-label={t("payments.title")}>
+            <Card className="gap-0 overflow-hidden py-0 shadow-sm">
+              <div className="border-b border-border/60 p-4">
+                <h2 className="text-lg font-semibold">{t("payments.title")}</h2>
+              </div>
+              {s.current.payments.length === 0 ? (
+                <p className="p-4 text-sm text-muted-foreground">{t("empty")}</p>
+              ) : (
+                <ul className="divide-y divide-border/50 px-4 text-sm">
+                  {s.current.payments.map((p) => (
+                    <li key={p.method} className="flex h-11 items-center gap-2">
+                      <span className="flex-1 font-medium">
+                        {t(`payments.methods.${p.method}`, { defaultValue: p.method })}
+                      </span>
+                      <span className="font-mono text-xs text-muted-foreground">×{p.count}</span>
+                      <span className="w-32 text-right font-mono font-medium tabular-nums">
+                        {formatMoney(p.amount)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Card>
           </section>
         </div>
       )}
