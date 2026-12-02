@@ -335,32 +335,38 @@ function Profile({ id, onClose }: { id: string; onClose: () => void }) {
             </Button>
           </header>
 
-          <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-            <div className="rounded-lg border border-border/60 bg-background/50 p-3">
-              <dt className="text-xs text-muted-foreground">{t("columns.visits")}</dt>
-              <dd className="font-mono text-base font-semibold tabular-nums">{p.customer.visit_count}</dd>
-            </div>
-            <div className="rounded-lg border border-border/60 bg-background/50 p-3">
-              <dt className="text-xs text-muted-foreground">{t("columns.spend")}</dt>
-              <dd className="font-mono text-base font-semibold tabular-nums">
-                {formatMoney(p.customer.total_spend)}
-              </dd>
-            </div>
-            <div className="rounded-lg border border-border/60 bg-background/50 p-3">
-              <dt className="text-xs text-muted-foreground">{t("columns.avg")}</dt>
-              <dd className="font-mono text-base font-semibold tabular-nums">
-                {formatMoney(p.customer.avg_basket)}
-              </dd>
-            </div>
-            <div className="rounded-lg border border-border/60 bg-background/50 p-3">
-              <dt className="text-xs text-muted-foreground">{t("profile.firstVisit")}</dt>
-              <dd className="font-mono text-sm font-medium">{p.customer.first_visit_date ?? "—"}</dd>
-            </div>
-            <div className="rounded-lg border border-border/60 bg-background/50 p-3">
-              <dt className="text-xs text-muted-foreground">{t("columns.lastVisit")}</dt>
-              <dd className="font-mono text-sm font-medium">{p.customer.last_visit_date ?? "—"}</dd>
-            </div>
-          </dl>
+          <div className="flex flex-col gap-3">
+            <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div className="rounded-lg border border-border/60 bg-muted/20 p-3.5">
+                <dt className="text-xs text-muted-foreground">{t("columns.visits")}</dt>
+                <dd className="mt-0.5 font-mono text-base font-semibold tabular-nums">
+                  {p.customer.visit_count}
+                </dd>
+              </div>
+              <div className="rounded-lg border border-border/60 bg-muted/20 p-3.5">
+                <dt className="text-xs text-muted-foreground">{t("columns.spend")}</dt>
+                <dd className="mt-0.5 font-mono text-base font-semibold tabular-nums">
+                  {formatMoney(p.customer.total_spend)}
+                </dd>
+              </div>
+              <div className="rounded-lg border border-border/60 bg-muted/20 p-3.5">
+                <dt className="text-xs text-muted-foreground">{t("columns.avg")}</dt>
+                <dd className="mt-0.5 font-mono text-base font-semibold tabular-nums">
+                  {formatMoney(p.customer.avg_basket)}
+                </dd>
+              </div>
+            </dl>
+            <dl className="grid grid-cols-2 gap-3">
+              <div className="rounded-lg border border-border/60 bg-muted/20 p-3.5">
+                <dt className="text-xs text-muted-foreground">{t("profile.firstVisit")}</dt>
+                <dd className="mt-0.5 font-mono text-sm font-medium">{p.customer.first_visit_date ?? "—"}</dd>
+              </div>
+              <div className="rounded-lg border border-border/60 bg-muted/20 p-3.5">
+                <dt className="text-xs text-muted-foreground">{t("columns.lastVisit")}</dt>
+                <dd className="mt-0.5 font-mono text-sm font-medium">{p.customer.last_visit_date ?? "—"}</dd>
+              </div>
+            </dl>
+          </div>
 
           <div className="grid gap-3 sm:grid-cols-2">
             <TopList title={t("profile.topProducts")} items={p.top_products} none={t("profile.quickSales")} />
