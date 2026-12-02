@@ -42,6 +42,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
@@ -67,7 +68,6 @@ import {
 } from "@/db/hooks";
 import { translateError } from "@/i18n";
 import { formatMoney } from "@/lib/money";
-import { cn } from "@/lib/utils";
 
 const SORTS: CustomerSort[] = ["spend", "visits", "last_visit", "name"];
 const EMPTY_CUSTOMERS: CustomerRow[] = [];
@@ -277,7 +277,7 @@ function Profile({ id, onClose }: { id: string; onClose: () => void }) {
   const p = profile.data;
   return (
     <section
-      className="flex flex-col gap-4 rounded-xl border border-border bg-card p-5 shadow-sm"
+      className="flex flex-col gap-5 p-6"
       aria-label={t("profile.title")}
     >
       <ErrorText error={profile.error} />
@@ -684,10 +684,15 @@ export function CustomersScreen() {
         </Can>
       </header>
 
-      <div className={cn("grid gap-5 items-start", open && "xl:grid-cols-[1fr_32rem]")}>
-        <CustomerList onOpen={setOpen} />
-        {open && <Profile key={open} id={open} onClose={() => setOpen(null)} />}
-      </div>
+      <CustomerList onOpen={setOpen} />
+
+      <Sheet open={open !== null} onOpenChange={(isOpen) => !isOpen && setOpen(null)}>
+        <SheetContent showCloseButton={false} className="w-full gap-0 overflow-y-auto p-0 sm:max-w-xl">
+          <SheetTitle className="sr-only">{t("profile.title")}</SheetTitle>
+          <SheetDescription className="sr-only">{t("profile.title")}</SheetDescription>
+          {open && <Profile key={open} id={open} onClose={() => setOpen(null)} />}
+        </SheetContent>
+      </Sheet>
 
       {today.data && <Analytics today={today.data} />}
     </section>

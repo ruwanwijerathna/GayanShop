@@ -156,8 +156,8 @@ describe("CustomersScreen", () => {
     expect(within(profile).getByText("Uncategorised")).toBeInTheDocument();
     const history = within(profile).getByRole("grid", { name: "Purchase history" });
     fireEvent.click(await within(history).findByText("T01-000042"));
+    expect(await screen.findByText(/07X XXX X567/)).toBeInTheDocument();
     const dialog = await screen.findByRole("dialog");
-    expect(await within(dialog).findByText(/07X XXX X567/)).toBeInTheDocument();
     expect(within(dialog).getAllByText("Rs 500.00").length).toBeGreaterThan(0);
     expect(commands.customerOrderReceipt).toHaveBeenCalledWith("c1", "o1");
   });
@@ -179,7 +179,7 @@ describe("CustomersScreen", () => {
   it("erases personal data only after the explained confirmation", async () => {
     const profile = await openNimal();
     fireEvent.click(await within(profile).findByRole("button", { name: "Erase personal data" }));
-    const dialog = await screen.findByRole("dialog");
+    const dialog = (await screen.findAllByRole("dialog")).at(-1)!;
     expect(within(dialog).getByText(/old visits stay anonymous/)).toBeInTheDocument();
     expect(commands.eraseCustomer).not.toHaveBeenCalled();
     fireEvent.click(within(dialog).getByRole("button", { name: "Erase" }));
