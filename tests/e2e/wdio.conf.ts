@@ -45,7 +45,7 @@ let dataDir = "";
 
 export const config: WebdriverIO.Config = {
   runner: "local",
-  specs: ["./phase1.e2e.ts", "./phase2.e2e.ts"],
+  specs: ["./phase1.e2e.ts", "./phase2.e2e.ts", "./screens.e2e.ts"],
   maxInstances: 1,
   hostname: "127.0.0.1",
   port: 4444,
@@ -94,7 +94,10 @@ export const config: WebdriverIO.Config = {
 
   async beforeSession(_config, _capabilities, specs) {
     dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "gayanshop-e2e-"));
-    if (specs.some((s) => s.includes("phase2"))) fs.cpSync(scaleDir, dataDir, { recursive: true });
+    // Phase 2 and the screen tour run on the gate dataset; Phase 1 starts from an empty folder.
+    if (specs.some((s) => s.includes("phase2") || s.includes("screens"))) {
+      fs.cpSync(scaleDir, dataDir, { recursive: true });
+    }
     driver = spawn(tool("tauri-driver"), ["--native-driver", tool("msedgedriver")], {
       stdio: [null, process.stdout, process.stderr],
       env: { ...process.env, GAYANSHOP_DATA_DIR: dataDir },
