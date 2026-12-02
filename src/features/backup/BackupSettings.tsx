@@ -73,6 +73,7 @@ export function BackupSettings() {
       id="backup-title"
       icon={<HardDriveDownload />}
       title={t("title")}
+      description={t("subtitle")}
       footer={
         <Can perm="BACKUP_CREATE">
           <Button

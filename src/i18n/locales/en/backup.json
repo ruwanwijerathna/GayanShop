@@ -1,5 +1,6 @@
 {
   "title": "Backup",
+  "subtitle": "Save a verified copy of this counter's data to a folder or USB drive.",
   "button": "Backup Database Now",
   "choosing": "Choose a folder…",
   "running": "Backing up… {{seconds}} s",
