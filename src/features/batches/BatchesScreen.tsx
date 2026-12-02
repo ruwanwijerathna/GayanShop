@@ -2,6 +2,7 @@ import { PackagePlus, Plus, Tag, Trash2, Truck } from "lucide-react";
 import type { ColumnDef } from "@tanstack/react-table";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { toast } from "sonner";
 import { DataTable } from "@/components/data-table/DataTable";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -323,6 +324,7 @@ function Detail({ detail }: { detail: BatchDetail }) {
                   receive.mutate(batch.id, {
                     onSuccess: (received) => {
                       playCue("complete");
+                      toast.success(t("detail.received"));
                       autoPrint(
                         received.items.map((i) => ({ product_id: i.product_id, qty: i.qty_received })),
                       );

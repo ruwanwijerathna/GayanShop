@@ -207,3 +207,14 @@
   animation-duration: 0.01ms !important;
   transition-duration: 0.01ms !important;
 }
+
+[data-sonner-toaster] [data-sonner-toast] {
+  width: fit-content !important;
+  min-width: 240px;
+  max-width: min(92vw, 560px);
+}
+
+[data-sonner-toaster] [data-sonner-toast] [data-content] {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

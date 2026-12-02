@@ -1,6 +1,7 @@
 import { AlertTriangle, CheckCircle2, CloudCog, RefreshCw, RotateCcw, Server, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { toast } from "sonner";
 import { Can } from "@/components/auth/Can";
 import { SettingsCard, StatusPill } from "@/components/common/SettingsCard";
 import { Button } from "@/components/ui/button";
@@ -112,7 +113,7 @@ function RegisterForm({ again, defaultUrl }: { again: boolean; defaultUrl: strin
 
 /** The ops the cloud refused: retry (sent again as the row is now) or discard. Both are audited. */
 function DeadOps() {
-  const { t } = useTranslation("sync");
+  const { t, i18n } = useTranslation("sync");
   const dead = useSyncDeadOps();
   const resolve = useResolveDeadOp();
   if (!dead.data?.length) return null;
@@ -145,7 +146,17 @@ function DeadOps() {
               variant="outline"
               className="h-8 gap-1.5 rounded-lg px-3 text-xs font-medium"
               disabled={resolve.isPending}
-              onClick={() => resolve.mutate({ seq: op.seq, action: "retry" })}
+              onClick={() =>
+                resolve.mutate(
+                  { seq: op.seq, action: "retry" },
+                  {
+                    onSuccess: () => toast.success(t("settings.retry")),
+                    onError: (e) => {
+                      if (e instanceof CommandError) toast.error(translateError(i18n.t, e.error));
+                    },
+                  },
+                )
+              }
             >
               <RotateCcw className="size-3.5" aria-hidden />
               {t("settings.retry")}
@@ -156,7 +167,17 @@ function DeadOps() {
               variant="destructive"
               className="h-8 gap-1.5 rounded-lg px-3 text-xs font-medium"
               disabled={resolve.isPending}
-              onClick={() => resolve.mutate({ seq: op.seq, action: "discard" })}
+              onClick={() =>
+                resolve.mutate(
+                  { seq: op.seq, action: "discard" },
+                  {
+                    onSuccess: () => toast.success(t("settings.discard")),
+                    onError: (e) => {
+                      if (e instanceof CommandError) toast.error(translateError(i18n.t, e.error));
+                    },
+                  },
+                )
+              }
             >
               <Trash2 className="size-3.5" aria-hidden />
               {t("settings.discard")}
@@ -204,7 +225,14 @@ export function SyncSettings() {
               type="button"
               className="h-9 gap-2 rounded-lg px-4 text-sm font-medium"
               disabled={syncNow.isPending}
-              onClick={() => syncNow.mutate()}
+              onClick={() =>
+                syncNow.mutate(undefined, {
+                  onSuccess: () => toast.success(t("settings.syncNow")),
+                  onError: (e) => {
+                    if (e instanceof CommandError) toast.error(translateError(i18n.t, e.error));
+                  },
+                })
+              }
             >
               <RefreshCw className={`size-4 ${syncNow.isPending ? "animate-spin" : ""}`} aria-hidden />
               {t("settings.syncNow")}

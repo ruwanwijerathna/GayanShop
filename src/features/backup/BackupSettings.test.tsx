@@ -55,7 +55,7 @@ describe("BackupSettings", () => {
     expect(screen.getByText(/Keep this drive safe/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Backup Database Now" }));
     await waitFor(() => expect(commands.backupNow).toHaveBeenCalledWith("E:\\"));
-    expect(await screen.findByText("Backup saved: E:\\GayanShop-T01-20261108-143000.db")).toBeInTheDocument();
+    expect((await screen.findAllByText("Backup saved: E:\\GayanShop-T01-20261108-143000.db")).length).toBeGreaterThan(0);
     expect(screen.getByText(`SHA-256: ${"ab".repeat(32)}`)).toBeInTheDocument();
   });
 

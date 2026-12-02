@@ -171,7 +171,12 @@ function PrinterCard({ profile }: { profile: ReceiptPrinterProfile | null }) {
   const submit = (e: FormEvent) => {
     e.preventDefault();
     localStorage.setItem("pos_preview_receipt", String(form.previewBeforePrint));
-    save.mutate(toProfile(form), { onSuccess: () => setSaved(true) });
+    save.mutate(toProfile(form), {
+      onSuccess: () => {
+        setSaved(true);
+        toast.success(t("settings.saved"));
+      },
+    });
   };
 
   const error = [save.error, setLogo.error].find((x) => x instanceof CommandError);

@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { CheckCircle2, Clock, FolderOpen, HardDriveDownload, ShieldAlert } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { toast } from "sonner";
 import { Can } from "@/components/auth/Can";
 import { SettingsCard } from "@/components/common/SettingsCard";
 import { Button } from "@/components/ui/button";
@@ -57,8 +58,14 @@ export function BackupSettings() {
       const dir = await pickBackupFolder();
       if (dir) {
         backup.mutate(dir, {
-          onSuccess: () => playCue("complete"),
-          onError: () => playCue("error"),
+          onSuccess: (res) => {
+            playCue("complete");
+            toast.success(t("done", { path: res.path }));
+          },
+          onError: (e) => {
+            playCue("error");
+            if (e instanceof CommandError) toast.error(translateError(i18n.t, e.error));
+          },
         });
       }
     } finally {

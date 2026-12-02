@@ -222,7 +222,14 @@ function Detail({ row, onDone }: { row: QuickSaleRow; onDone: () => void }) {
                 size="pos"
                 variant="outline"
                 disabled={ignore.isPending}
-                onClick={() => ignore.mutate(row.custom_key, { onSuccess: onDone })}
+                onClick={() =>
+                  ignore.mutate(row.custom_key, {
+                    onSuccess: () => {
+                      toast.success(t("ignore"));
+                      onDone();
+                    },
+                  })
+                }
               >
                 <Ban aria-hidden />
                 {t("ignore")}

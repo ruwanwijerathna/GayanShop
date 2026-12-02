@@ -1,6 +1,7 @@
 import { Check, ChevronRight, FolderPlus, FolderTree, Pencil, Search, Trash2, X } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { toast } from "sonner";
 import { Can } from "@/components/auth/Can";
 import { SelectField } from "@/components/common/SelectField";
 import { WithTooltip } from "@/components/common/WithTooltip";
@@ -67,7 +68,13 @@ export function CategoriesDialog({
         id: editing === "new" ? null : editing,
         input: { name, parent_id: parentId === "" ? null : parentId },
       },
-      { onSuccess: () => setEditing(null), onError: () => playCue("error") },
+      {
+        onSuccess: () => {
+          toast.success(t("common:actions.save"));
+          setEditing(null);
+        },
+        onError: () => playCue("error"),
+      },
     );
   };
 
@@ -237,7 +244,10 @@ export function CategoriesDialog({
                           onClick={() => {
                             save.reset();
                             remove.mutate(c.id, {
-                              onSuccess: () => setConfirming(null),
+                              onSuccess: () => {
+                                toast.success(t("common:actions.delete"));
+                                setConfirming(null);
+                              },
                               onError: () => {
                                 setConfirming(null);
                                 playCue("error");

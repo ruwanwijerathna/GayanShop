@@ -112,7 +112,7 @@ describe("PrinterSettings", () => {
         qr: true,
       }),
     );
-    expect(await screen.findByText("Printer settings saved.")).toBeInTheDocument();
+    expect((await screen.findAllByText("Printer settings saved.")).length).toBeGreaterThan(0);
   });
 
   it("toggles receipt print preview and saves it to profile and localStorage", async () => {

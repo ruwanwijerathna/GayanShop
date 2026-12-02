@@ -1,6 +1,7 @@
 import { AlertTriangle, Banknote, Calculator, CheckCircle2, Coins, DoorOpen, LockKeyhole, Minus, Plus } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { toast } from "sonner";
 import { ApprovalDialog } from "@/components/auth/ApprovalDialog";
 import { Can } from "@/components/auth/Can";
 import { ZReportDialog } from "@/components/receipt/ZReportDialog";
@@ -94,7 +95,10 @@ function OpenSessionForm() {
           return;
         }
         setLocalError(null);
-        openSession.mutate(cents, { onError: () => playCue("error") });
+        openSession.mutate(cents, {
+          onSuccess: () => toast.success(t("open.title")),
+          onError: () => playCue("error"),
+        });
       }}
     >
       <h2 id="open-title" className="text-xl font-semibold">
@@ -155,6 +159,7 @@ function MovementForm({
       {
         onSuccess: () => {
           playCue("complete");
+          toast.success(t(`movement.${movement}`));
           onDone();
         },
         onError: (e) => {
@@ -224,6 +229,7 @@ function NoSaleForm({ onDone, onApproval }: { onDone: () => void; onApproval: (p
       {
         onSuccess: () => {
           playCue("complete");
+          toast.success(t("noSale.title"));
           onDone();
         },
         onError: (e) => {
@@ -317,6 +323,7 @@ function CloseForm({
       {
         onSuccess: (z) => {
           playCue("complete");
+          toast.success(t("close.title"));
           onClosed(z);
         },
         onError: () => {
