@@ -57,7 +57,7 @@ export function SalesTrendArea({
         <AreaChart data={data} accessibilityLayer>
           <CartesianGrid vertical={false} />
           <XAxis dataKey="bucket" tickLine={false} axisLine={false} minTickGap={16} />
-          <YAxis tickFormatter={axisMoney} width={88} tickLine={false} axisLine={false} />
+          <YAxis tickFormatter={axisMoney} width={112} tickLine={false} axisLine={false} />
           <ChartTooltip
             content={
               <ChartTooltipContent

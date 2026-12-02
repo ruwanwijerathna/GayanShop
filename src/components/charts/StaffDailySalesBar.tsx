@@ -30,7 +30,7 @@ export function StaffDailySalesBar({ days }: { days: DailySalesValue[] }) {
         <BarChart data={data} accessibilityLayer>
           <CartesianGrid vertical={false} />
           <XAxis dataKey="day" tickLine={false} axisLine={false} minTickGap={20} />
-          <YAxis tickFormatter={axisMoney} width={88} tickLine={false} axisLine={false} />
+          <YAxis tickFormatter={axisMoney} width={112} tickLine={false} axisLine={false} />
           <ChartTooltip
             content={
               <ChartTooltipContent

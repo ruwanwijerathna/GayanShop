@@ -176,7 +176,7 @@ export function BackupReminder() {
     <Can perm="BACKUP_CREATE">
       <div
         role="status"
-        className="flex flex-wrap items-center gap-3 border-b border-warning bg-warning/15 px-4 py-2 text-base"
+        className="mb-4 flex flex-wrap items-center gap-3 border-b border-warning bg-warning/15 px-4 py-2 text-base"
       >
         <HardDriveDownload aria-hidden className="size-5 shrink-0" />
         <span className="flex-1">{t("reminder")}</span>

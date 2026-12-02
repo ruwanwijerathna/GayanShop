@@ -99,7 +99,9 @@ export function PosScreen() {
   if (cash.isPending) return null;
   if (!cash.data) {
     return (
-      <div className="flex min-h-[calc(100vh-5rem)] items-center justify-center p-6 sm:p-10">
+      // Safe centring: when a banner above leaves less room than the card needs, it starts at the top instead of
+      // spilling upwards over the banner.
+      <div className="flex min-h-[calc(100vh-5rem)] items-center-safe justify-center p-6 sm:p-10">
         <div className="relative flex w-full max-w-2xl flex-col items-center overflow-hidden rounded-3xl border border-border/70 bg-card/60 px-8 py-12 text-center shadow-sm backdrop-blur-sm sm:px-14 sm:py-14 lg:max-w-3xl">
           <div className="pointer-events-none absolute -top-28 h-64 w-64 rounded-full bg-primary/10 blur-3xl" />
 
