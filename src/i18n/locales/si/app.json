@@ -3,7 +3,7 @@
     "home": "කවුන්ටරය",
     "audit": "විගණන සටහන",
     "products": "භාණ්ඩ සහ තොග",
-    "batches": "තොග කාණ්ඩ",
+    "batches": "තොග Batch",
     "cash": "මුදල්",
     "settings": "සැකසුම්",
     "pos": "විකුණුම් පර්යන්තය",
@@ -94,12 +94,12 @@
   "settings": {
     "tabsLabel": "සැකසුම් කොටස්",
     "tabs": {
-      "printers": "මුද්‍රණ යන්ත්‍ර",
+      "printers": "Printers",
       "general": "සාමාන්‍ය",
-      "backup": "උපස්ථ",
-      "sync": "සමමුහුර්ත කිරීම",
+      "backup": "Backup",
+      "sync": "Sync කිරීම",
       "maintenance": "නඩත්තුව"
     },
-    "subtitle": "මෙම කවුන්ටරය සකසන්න: මුද්‍රණ යන්ත්‍ර, පෙනුම, උපස්ථ සහ සමමුහුර්ත කිරීම."
+    "subtitle": "මෙම කවුන්ටරය සකසන්න: Printers, පෙනුම, Backup සහ Sync කිරීම."
   }
 }

@@ -43,7 +43,7 @@
     "lastPage": "අවසාන පිටුව"
   },
   "nav": {
-    "till": "ටිල්",
+    "till": "Till",
     "backOffice": "පසු කාර්යාලය"
   },
   "period": {
@@ -82,23 +82,23 @@
   },
   "export": {
     "kinds": {
-      "orders": "බිල්පත් අපනයනය",
-      "order_lines": "බිල්පත් අයිතම අපනයනය",
-      "products": "භාණ්ඩ අපනයනය",
-      "customers": "පාරිභෝගිකයන් අපනයනය",
-      "expenses": "වියදම් අපනයනය",
-      "stock_movements": "තොග චලන අපනයනය",
-      "sales_by_product": "භාණ්ඩ අනුව විකුණුම් අපනයනය"
+      "orders": "බිල්පත් Export",
+      "order_lines": "බිල්පත් අයිතම Export",
+      "products": "භාණ්ඩ Export",
+      "customers": "පාරිභෝගිකයන් Export",
+      "expenses": "වියදම් Export",
+      "stock_movements": "තොග චලන Export",
+      "sales_by_product": "භාණ්ඩ අනුව විකුණුම් Export"
     },
-    "done_one": "පේළි {{count}}ක් {{path}} වෙත අපනයනය කරන ලදී",
-    "done_other": "පේළි {{count}}ක් {{path}} වෙත අපනයනය කරන ලදී",
-    "failed": "අපනයනය අසාර්ථක විය."
+    "done_one": "පේළි {{count}}ක් {{path}} වෙත Export කරන ලදී",
+    "done_other": "පේළි {{count}}ක් {{path}} වෙත Export කරන ලදී",
+    "failed": "Export අසාර්ථක විය."
   },
   "printerSelect": {
-    "refresh": "මුද්‍රණ යන්ත්‍ර ලැයිස්තුව නැවුම් කරන්න",
-    "choose": "මුද්‍රණ යන්ත්‍රයක් තෝරන්න",
-    "none": "මුද්‍රණ යන්ත්‍ර හමු නොවීය. Windows හි මුද්‍රණ යන්ත්‍රය ස්ථාපනය කර, සම්බන්ධ කර, නැවුම් කරන්න ඔබන්න.",
+    "refresh": "Printers ලැයිස්තුව නැවුම් කරන්න",
+    "choose": "Printer එකක් තෝරන්න",
+    "none": "Printers හමු නොවීය. Windows හි Printer ස්ථාපනය කර, සම්බන්ධ කර, නැවුම් කරන්න ඔබන්න.",
     "missing": "{{name}} (ස්ථාපනය කර නැත)",
-    "failed": "මුද්‍රණ යන්ත්‍ර ලැයිස්තුව කියවිය නොහැකි විය. නැවත උත්සාහ කිරීමට නැවුම් කරන්න ඔබන්න."
+    "failed": "Printers ලැයිස්තුව කියවිය නොහැකි විය. නැවත උත්සාහ කිරීමට නැවුම් කරන්න ඔබන්න."
   }
 }

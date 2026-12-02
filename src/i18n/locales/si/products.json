@@ -65,8 +65,8 @@
     "stockElsewhere": "තොගයේ ඇත: {{count}}. තොගය වෙනස් කිරීමට මෙම භාණ්ඩයේ පේළි මෙනුවේ නැවත තොග කරන්න හෝ තොගය සකසන්න භාවිත කරන්න.",
     "addHint": "නාමාවලියට භාණ්ඩයක් එක් කරන්න.",
     "createCategory": "“{{name}}” සාදන්න",
-    "noCategoryMatch": "ගැලපෙන ප්‍රවර්ගයක් නැත",
-    "categoryPlaceholder": "සොයන්න හෝ නව ප්‍රවර්ගයක් ටයිප් කරන්න",
+    "noCategoryMatch": "ගැලපෙන Category එකක් නැත",
+    "categoryPlaceholder": "සොයන්න හෝ නව Category එකක් ටයිප් කරන්න",
     "newProduct": "නව භාණ්ඩය",
     "deleteNeedsZero": "මැකීමට තොගය 0 විය යුතුය (අතේ {{count}}ක් ඇත). පළමුව පේළි මෙනුවේ \"තොගය සකසන්න\" භාවිතා කරන්න.",
     "clearStock": "ස්ටොක් හිස් කරන්න",
@@ -94,7 +94,7 @@
     "products_one": "භාණ්ඩ {{count}}",
     "products_other": "භාණ්ඩ {{count}}",
     "empty": "තවම වර්ග නැත",
-    "description": "භාණ්ඩ වර්ග සහ උප වර්ග වලට කාණ්ඩ කරන්න.",
+    "description": "භාණ්ඩ වර්ග සහ උප වර්ග වලට Batch කරන්න.",
     "newTitle": "නව වර්ගය",
     "editTitle": "වර්ගයේ නම වෙනස් කරන්න",
     "search": "වර්ග සොයන්න",
@@ -152,12 +152,12 @@
     "label": "භාණ්ඩ සහ තොග මෙවලම්",
     "valuation": "තොග වටිනාකම",
     "valuationHint": "තොගයේ ඇති භාණ්ඩවල වටිනාකම, දැන් හෝ පසුගිය දිනයක.",
-    "data": "අපනයනය සහ ආනයනය",
+    "data": "Export සහ Import",
     "dataHint": "භාණ්ඩ ලැයිස්තු CSV ගොනු ලෙස ඇතුළු කරන්න හා පිටතට ගන්න.",
-    "export": "අපනයනය",
+    "export": "Export",
     "exportHint": "සියලු භාණ්ඩ ඔබ තෝරන ෆෝල්ඩරයක CSV ගොනුවක් ලෙස සුරකින්න.",
-    "import": "ආනයනය",
-    "categoriesHint": "භාණ්ඩ කාණ්ඩ කිරීමට භාවිතා කරන වර්ග එක් කරන්න, නම් වෙනස් කරන්න, ඉවත් කරන්න."
+    "import": "Import",
+    "categoriesHint": "භාණ්ඩ Batch කිරීමට භාවිතා කරන වර්ග එක් කරන්න, නම් වෙනස් කරන්න, ඉවත් කරන්න."
   },
   "import": {
     "hint": "මෙම තීරු සහිත CSV ගොනුවක් තෝරන්න: {{columns}}. අවශ්‍ය වන්නේ name සහ price පමණි.",
@@ -173,9 +173,9 @@
       "costInvalid": "cost වලංගු මුදලක් නොවේ",
       "quantityInvalid": "quantity පූර්ණ සංඛ්‍යාවක් විය යුතුය"
     },
-    "run": "භාණ්ඩ {{count}} ක් ආනයනය කරන්න",
-    "done": "භාණ්ඩ {{created}} ක් ආනයනය කළා, {{updated}} ක් යාවත්කාලීන කළා; {{failed}} ක් අසාර්ථකයි.",
-    "openingNote": "ආරම්භක තොගය (ආනයනය)",
+    "run": "භාණ්ඩ {{count}} ක් Import කරන්න",
+    "done": "භාණ්ඩ {{created}} ක් Import කළා, {{updated}} ක් යාවත්කාලීන කළා; {{failed}} ක් අසාර්ථකයි.",
+    "openingNote": "ආරම්භක තොගය (Import)",
     "unknownError": "මෙම පේළිය සුරැකීමට නොහැකි විය."
   },
   "stock": {
