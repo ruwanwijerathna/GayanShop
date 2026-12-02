@@ -18,7 +18,6 @@ import { toast } from "sonner";
 import { Can } from "@/components/auth/Can";
 import { TopCustomersBar } from "@/components/charts/TopCustomersBar";
 import { SelectField } from "@/components/common/SelectField";
-import { DataTable } from "@/components/data-table/DataTable";
 import { DataTableColumnHeader } from "@/components/data-table/DataTableColumnHeader";
 import { DataTablePagination } from "@/components/data-table/DataTablePagination";
 import { DataTableViewOptions } from "@/components/data-table/DataTableViewOptions";
@@ -51,7 +50,6 @@ import type {
   CustomerRow,
   CustomerSort,
   Granularity,
-  HistoryOrder,
   Period,
   TopItem,
 } from "@/db/bindings";
@@ -105,41 +103,83 @@ function History({ customerId }: { customerId: string }) {
   const pages = useCustomerHistory(customerId);
   const rows = useMemo(() => pages.data?.pages.flatMap((p) => p.rows) ?? [], [pages.data]);
   const [open, setOpen] = useState<string | null>(null);
-  const columns = useMemo<ColumnDef<HistoryOrder>[]>(
-    () => [
-      { id: "date", header: t("history.date"), accessorFn: (r) => r.business_date, enableSorting: false },
-      { id: "receipt", header: t("history.receipt"), accessorFn: (r) => r.receipt_no, enableSorting: false },
-      { id: "items", header: t("history.items"), accessorFn: (r) => r.item_count, enableSorting: false },
-      {
-        id: "total",
-        header: t("history.total"),
-        enableSorting: false,
-        cell: ({ row }) => (
-          <span className="font-mono">
-            {formatMoney(row.original.grand_total)}
-            {row.original.status === "voided" && ` · ${t("history.voided")}`}
-          </span>
-        ),
-      },
-    ],
-    [t],
-  );
   return (
     <section className="flex flex-col gap-2" aria-label={t("history.title")}>
-      <h3 className="text-sm font-semibold">{t("history.title")}</h3>
-      <DataTable<HistoryOrder>
-        ariaLabel={t("history.title")}
-        columns={columns}
-        data={rows}
-        getRowId={(r) => r.id}
-        height={264}
-        rowHeight={48}
-        emptyLabel={pages.isLoading ? t("common:table.loading") : t("history.empty")}
-        onRowActivate={(r) => setOpen(r.id)}
-        onEndReached={() => {
-          if (pages.hasNextPage && !pages.isFetchingNextPage) void pages.fetchNextPage();
-        }}
-      />
+      <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+        {t("history.title")}
+      </h3>
+      <div className="overflow-hidden rounded-lg border border-border/60 bg-background/50">
+        <Table role="grid" aria-label={t("history.title")} className="w-full table-fixed">
+          <TableHeader className="bg-muted/40">
+            <TableRow>
+              <TableHead className="w-24 px-3 py-2 text-xs">{t("history.date")}</TableHead>
+              <TableHead className="px-3 py-2 text-xs">{t("history.receipt")}</TableHead>
+              <TableHead className="w-16 px-3 py-2 text-right text-xs">{t("history.items")}</TableHead>
+              <TableHead className="w-28 px-3 py-2 text-right text-xs">{t("history.total")}</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {pages.isLoading ? (
+              Array.from({ length: 3 }).map((_, i) => (
+                <TableRow key={i}>
+                  <TableCell colSpan={4} className="px-3 py-2.5">
+                    <Skeleton className="h-4 w-full" />
+                  </TableCell>
+                </TableRow>
+              ))
+            ) : rows.length === 0 ? (
+              <TableRow>
+                <TableCell colSpan={4} className="px-3 py-6 text-center text-sm text-muted-foreground">
+                  {t("history.empty")}
+                </TableCell>
+              </TableRow>
+            ) : (
+              rows.map((r) => (
+                <TableRow
+                  key={r.id}
+                  tabIndex={0}
+                  className="cursor-pointer hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:outline-none"
+                  onClick={() => setOpen(r.id)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      setOpen(r.id);
+                    }
+                  }}
+                >
+                  <TableCell className="px-3 py-2.5 font-mono text-xs text-muted-foreground whitespace-nowrap">
+                    {r.business_date}
+                  </TableCell>
+                  <TableCell className="truncate px-3 py-2.5 font-mono text-xs font-medium">
+                    {r.receipt_no}
+                  </TableCell>
+                  <TableCell className="px-3 py-2.5 text-right font-mono text-xs tabular-nums">
+                    {r.item_count}
+                  </TableCell>
+                  <TableCell className="px-3 py-2.5 text-right font-mono text-xs font-medium tabular-nums whitespace-nowrap">
+                    {formatMoney(r.grand_total)}
+                    {r.status === "voided" && (
+                      <span className="ml-1 text-destructive">· {t("history.voided")}</span>
+                    )}
+                  </TableCell>
+                </TableRow>
+              ))
+            )}
+          </TableBody>
+        </Table>
+      </div>
+      {pages.hasNextPage && (
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          className="self-center"
+          disabled={pages.isFetchingNextPage}
+          onClick={() => void pages.fetchNextPage()}
+        >
+          {t("common:actions.more")}
+        </Button>
+      )}
       {open && <Receipt customerId={customerId} orderId={open} onClose={() => setOpen(null)} />}
     </section>
   );
@@ -687,7 +727,10 @@ export function CustomersScreen() {
       <CustomerList onOpen={setOpen} />
 
       <Sheet open={open !== null} onOpenChange={(isOpen) => !isOpen && setOpen(null)}>
-        <SheetContent showCloseButton={false} className="w-full gap-0 overflow-y-auto p-0 sm:max-w-xl">
+        <SheetContent
+          showCloseButton={false}
+          className="w-full gap-0 overflow-x-hidden overflow-y-auto p-0 sm:max-w-2xl"
+        >
           <SheetTitle className="sr-only">{t("profile.title")}</SheetTitle>
           <SheetDescription className="sr-only">{t("profile.title")}</SheetDescription>
           {open && <Profile key={open} id={open} onClose={() => setOpen(null)} />}
