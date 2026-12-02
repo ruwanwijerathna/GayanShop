@@ -163,7 +163,8 @@ beforeEach(() => {
 describe("ReportsScreen", () => {
   it("shows today's P&L against the previous day", async () => {
     renderWithProviders(<ReportsScreen />);
-    const pnl = await screen.findByRole("table", { name: "Profit and loss" });
+    // The first render of the whole Reports screen can take over a second while the full suite runs in parallel.
+    const pnl = await screen.findByRole("table", { name: "Profit and loss" }, { timeout: 5_000 });
     expect(commands.reportSummary).toHaveBeenCalledWith({ kind: "day", date: "2026-11-08" }, null, true);
     const net = within(pnl).getByText("Net sales").closest("tr");
     expect(net).not.toBeNull();
