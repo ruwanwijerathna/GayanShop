@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { HardDriveDownload, ShieldAlert } from "lucide-react";
+import { CheckCircle2, Clock, FolderOpen, HardDriveDownload, ShieldAlert } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Can } from "@/components/auth/Can";
@@ -69,55 +69,88 @@ export function BackupSettings() {
   const s = status.data;
   const error = backup.error instanceof CommandError ? translateError(i18n.t, backup.error.error) : null;
   return (
-    <SettingsCard id="backup-title" icon={<HardDriveDownload />} title={t("title")}>
-      <p className="text-base">
-        {s?.last_at
-          ? t("last", { when: relativeTime(s.last_at, status.dataUpdatedAt, i18n.resolvedLanguage ?? "en") })
-          : t("never")}
-      </p>
-      <p className="text-base">
-        {s?.last_auto_at
-          ? t("auto.last", {
-              when: relativeTime(s.last_auto_at, status.dataUpdatedAt, i18n.resolvedLanguage ?? "en"),
-            })
-          : t("auto.never")}
-      </p>
+    <SettingsCard
+      id="backup-title"
+      icon={<HardDriveDownload />}
+      title={t("title")}
+      footer={
+        <Can perm="BACKUP_CREATE">
+          <Button
+            type="button"
+            className="h-9 gap-2 rounded-lg px-4 text-sm font-medium"
+            disabled={choosing || backup.isPending}
+            onClick={() => void start()}
+          >
+            <HardDriveDownload className="size-4" aria-hidden />
+            {backup.isPending ? t("running", { seconds: elapsed }) : choosing ? t("choosing") : t("button")}
+          </Button>
+        </Can>
+      }
+    >
+      <div className="flex flex-col divide-y divide-border/50 rounded-lg border border-border/60 bg-muted/20 px-4">
+        <div className="flex items-start gap-3 py-3">
+          <Clock className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
+          <p className="text-sm font-medium">
+            {s?.last_at
+              ? t("last", { when: relativeTime(s.last_at, status.dataUpdatedAt, i18n.resolvedLanguage ?? "en") })
+              : t("never")}
+          </p>
+        </div>
+        <div className="flex items-start gap-3 py-3">
+          <Clock className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
+          <p className="text-sm text-muted-foreground">
+            {s?.last_auto_at
+              ? t("auto.last", {
+                  when: relativeTime(s.last_auto_at, status.dataUpdatedAt, i18n.resolvedLanguage ?? "en"),
+                })
+              : t("auto.never")}
+          </p>
+        </div>
+        {s?.last_path && (
+          <div className="flex items-start gap-3 py-3">
+            <FolderOpen className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
+            <p className="font-mono text-xs break-all text-muted-foreground">
+              {t("lastPath", { path: s.last_path })}
+            </p>
+          </div>
+        )}
+      </div>
+
       {s?.auto_error && (
-        <p role="alert" className="text-base text-destructive">
+        <p
+          role="alert"
+          className="rounded-lg border border-destructive/30 bg-destructive/10 px-3.5 py-2.5 text-sm text-destructive"
+        >
           {t("auto.failing", { code: s.auto_error })}
         </p>
       )}
-      {s?.last_path && (
-        <p className="font-mono text-sm break-all text-muted-foreground">
-          {t("lastPath", { path: s.last_path })}
-        </p>
-      )}
-      <p className="flex items-start gap-2 text-base">
-        <ShieldAlert aria-hidden className="mt-0.5 size-5 shrink-0" />
-        {t("warning")}
-      </p>
+
+      <div className="flex items-start gap-3 rounded-lg border border-amber-500/25 bg-amber-500/10 p-3.5 text-sm text-foreground">
+        <ShieldAlert aria-hidden className="mt-0.5 size-4 shrink-0 text-amber-500" />
+        <p>{t("warning")}</p>
+      </div>
+
       {backup.isSuccess && (
-        <div role="status" className="rounded-md bg-success-surface p-3 text-success-foreground">
-          <p>{t("done", { path: backup.data.path })}</p>
-          <p className="font-mono text-sm break-all">{t("hash", { hash: backup.data.sha256 })}</p>
+        <div
+          role="status"
+          className="flex items-start gap-3 rounded-lg border border-emerald-500/25 bg-success-surface p-3.5 text-sm text-success-foreground"
+        >
+          <CheckCircle2 aria-hidden className="mt-0.5 size-4 shrink-0" />
+          <div className="flex min-w-0 flex-col gap-1">
+            <p className="font-medium">{t("done", { path: backup.data.path })}</p>
+            <p className="font-mono text-xs break-all opacity-90">{t("hash", { hash: backup.data.sha256 })}</p>
+          </div>
         </div>
       )}
+
       {error && (
-        <p role="alert" className="text-base text-destructive">
+        <p
+          role="alert"
+          className="rounded-lg border border-destructive/30 bg-destructive/10 px-3.5 py-2.5 text-sm text-destructive"
+        >
           {error}
         </p>
       )}
-      <Can perm="BACKUP_CREATE">
-        <Button
-          type="button"
-          size="pos"
-          className="self-start"
-          disabled={choosing || backup.isPending}
-          onClick={() => void start()}
-        >
-          {backup.isPending ? t("running", { seconds: elapsed }) : choosing ? t("choosing") : t("button")}
-        </Button>
-      </Can>
     </SettingsCard>
   );
 }

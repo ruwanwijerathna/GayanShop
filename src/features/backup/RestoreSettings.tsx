@@ -1,4 +1,4 @@
-import { History, TriangleAlert } from "lucide-react";
+import { FolderSearch, History, TriangleAlert } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { SettingsCard } from "@/components/common/SettingsCard";
@@ -40,24 +40,39 @@ export function RestoreSettings() {
   };
 
   return (
-    <SettingsCard id="restore-title" icon={<History />} title={t("restore.title")}>
-      <p className="text-base text-muted-foreground">{t("restore.intro")}</p>
+    <SettingsCard
+      id="restore-title"
+      icon={<History />}
+      title={t("restore.title")}
+      description={t("restore.intro")}
+      footer={
+        <Button
+          type="button"
+          variant="outline"
+          className="h-9 gap-2 rounded-lg px-4 text-sm font-medium"
+          disabled={picking}
+          onClick={() => void pick()}
+        >
+          <FolderSearch className="size-4" aria-hidden />
+          {t("restore.pickFile")}
+        </Button>
+      }
+    >
       {candidates.data && candidates.data.length > 0 ? (
-        <ul className="flex max-h-72 flex-col gap-2 overflow-y-auto">
+        <ul className="flex max-h-72 flex-col gap-2 overflow-y-auto rounded-lg border border-border/60 bg-muted/20 p-2.5">
           {candidates.data.map((c) => (
             <li key={c.path}>
               <Button
                 type="button"
-                size="pos"
                 variant={chosen === c.path ? "default" : "outline"}
                 aria-pressed={chosen === c.path}
-                className="h-auto w-full justify-between py-2 text-left"
+                className="h-auto w-full justify-between rounded-lg px-3 py-2.5 text-left"
                 onClick={() => setChosen(c.path)}
               >
-                <span>
+                <span className="text-sm font-medium">
                   {t(`restore.kind.${c.kind}`)} · {when(c.taken_at, lang)}
                 </span>
-                <span className="text-sm font-normal">
+                <span className="font-mono text-xs font-normal opacity-80">
                   {t("restore.size", { mb: megabytes(c.size_bytes, lang) })}
                 </span>
               </Button>
@@ -65,45 +80,37 @@ export function RestoreSettings() {
           ))}
         </ul>
       ) : (
-        <p className="text-base">{t("restore.none")}</p>
+        <p className="rounded-lg border border-dashed border-border/60 bg-muted/20 px-4 py-6 text-center text-sm text-muted-foreground">
+          {t("restore.none")}
+        </p>
       )}
-      <Button
-        type="button"
-        size="pos"
-        variant="outline"
-        className="self-start"
-        disabled={picking}
-        onClick={() => void pick()}
-      >
-        {t("restore.pickFile")}
-      </Button>
       {chosen && (
         <div
-          className="flex flex-col gap-3 rounded-md border border-destructive p-4"
+          className="flex flex-col gap-3 rounded-lg border border-destructive/40 bg-destructive/10 p-4"
           role="group"
           aria-label={t("restore.confirmTitle")}
         >
-          <p className="flex items-start gap-2 text-base font-semibold">
-            <TriangleAlert aria-hidden className="mt-0.5 size-5 shrink-0" />
+          <p className="flex items-start gap-2 text-sm font-semibold text-destructive">
+            <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
             {t("restore.confirmTitle")}
           </p>
-          <p className="font-mono text-sm break-all">{chosen}</p>
-          <p className="text-base">{t("restore.confirmBody")}</p>
+          <p className="font-mono text-xs break-all text-foreground/90">{chosen}</p>
+          <p className="text-sm text-muted-foreground">{t("restore.confirmBody")}</p>
           {error && (
-            <p role="alert" className="text-base text-destructive">
+            <p role="alert" className="text-sm text-destructive">
               {error}
             </p>
           )}
           {stage.isSuccess ? (
-            <p role="status" className="rounded-md bg-success-surface p-3 text-success-foreground">
+            <p role="status" className="rounded-lg bg-success-surface p-3 text-sm text-success-foreground">
               {t("restore.restarting")}
             </p>
           ) : (
-            <div className="flex flex-wrap gap-3">
+            <div className="flex flex-wrap gap-2">
               <Button
                 type="button"
-                size="pos"
                 variant="destructive"
+                className="h-9 rounded-lg px-4 text-sm font-medium"
                 disabled={stage.isPending}
                 onClick={() => stage.mutate(chosen)}
               >
@@ -111,8 +118,8 @@ export function RestoreSettings() {
               </Button>
               <Button
                 type="button"
-                size="pos"
                 variant="outline"
+                className="h-9 rounded-lg px-4 text-sm font-medium"
                 disabled={stage.isPending}
                 onClick={() => setChosen(null)}
               >

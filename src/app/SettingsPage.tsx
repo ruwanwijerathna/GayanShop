@@ -69,7 +69,10 @@ export function SettingsPage() {
           <AppearanceSettings />
           <TouchModeSettings />
         </TabsContent>
-        <TabsContent value="backup" className={PANEL}>
+        <TabsContent
+          value="backup"
+          className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2 motion-safe:animate-in motion-safe:fade-in-0"
+        >
           <BackupSettings />
           <Can perm="BACKUP_RESTORE">
             <RestoreSettings />
