@@ -14,9 +14,9 @@ export function TouchModeSettings() {
 
   return (
     <SettingsCard id="touch-title" icon={<Hand />} title={t("touchMode.title")}>
-      <div className="flex items-center justify-between gap-6">
+      <div className="flex items-center justify-between gap-6 rounded-lg border border-border/60 bg-muted/20 p-4">
         <div className="flex flex-col gap-1">
-          <span id="touch-label" className="text-base font-medium">
+          <span id="touch-label" className="text-sm font-medium sm:text-base">
             {t("touchMode.label")}
           </span>
           <span id="touch-description" className="text-sm text-muted-foreground">

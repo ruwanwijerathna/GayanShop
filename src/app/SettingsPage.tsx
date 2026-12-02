@@ -20,11 +20,13 @@ const PANEL = "flex max-w-3xl flex-col gap-6 motion-safe:animate-in motion-safe:
 export function SettingsPage() {
   const { t } = useTranslation("app");
   return (
-    <section className="flex w-full flex-1 flex-col gap-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">{t("nav.settings")}</h1>
-        <p className="text-sm text-muted-foreground">{t("settings.subtitle")}</p>
-      </div>
+    <section className="flex w-full flex-1 flex-col gap-5">
+      <header className="flex items-start justify-between gap-4">
+        <div className="flex min-w-0 flex-col gap-1">
+          <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{t("nav.settings")}</h1>
+          <p className="text-sm text-muted-foreground">{t("settings.subtitle")}</p>
+        </div>
+      </header>
       <Tabs defaultValue="printers" className="gap-5">
         <TabsList
           aria-label={t("settings.tabsLabel")}
@@ -60,7 +62,10 @@ export function SettingsPage() {
           <PrinterSettings />
           <LabelSettings />
         </TabsContent>
-        <TabsContent value="general" className={PANEL}>
+        <TabsContent
+          value="general"
+          className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2 motion-safe:animate-in motion-safe:fade-in-0"
+        >
           <AppearanceSettings />
           <TouchModeSettings />
         </TabsContent>
