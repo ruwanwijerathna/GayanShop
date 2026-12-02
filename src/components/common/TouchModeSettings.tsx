@@ -24,7 +24,6 @@ export function TouchModeSettings() {
           </span>
         </div>
         <Switch
-          size="pos"
           checked={on}
           aria-labelledby="touch-label"
           aria-describedby="touch-description"
