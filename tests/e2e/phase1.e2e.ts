@@ -1,6 +1,6 @@
 // Block 1.12 — Phase 1 acceptance (doc §8 Phase 1 exit), scripted against the real app:
 // first run → staff → a product → open the drawer → a cashier sells offline by keyboard only (F2 quick
-// sales, F3 search, F4 phone, F9 pay with change), a 5% bill discount goes through, a 6% one asks a
+// sales, F3 search, the customer's phone at payment, F9 pay with change), a 5% bill discount goes through, a 6% one asks a
 // supervisor, a void asks a supervisor, and the Z-report closes the session (after which nothing can be sold
 // or voided). Rules that have no UI path (negative payments, the SQL CHECKs) are proven by the Rust suites.
 import { $, browser, expect } from "@wdio/globals";
@@ -76,16 +76,22 @@ describe("Phase 1 acceptance: an offline sale day", () => {
       await type("Name", name);
       await choose("Role", role);
       await type("PIN (4–8 digits)", pin);
+      await type("Confirm PIN", pin);
       await click("Add");
-      await $(`//td[normalize-space()="${name}"]`).waitForExist();
+      await $(`//td[.//*[normalize-space()="${name}"]]`).waitForExist();
     }
 
     await click("Products & Stock");
     await click("Add product");
     await type("Product Name", "Blue Bucket");
     await type("Selling price (Rs)", "450");
+    // A barcode is required on every product: generate the short in-store one.
+    await click("Generate barcode");
     await click("Save");
     await $(`//*[normalize-space()="Blue Bucket"]`).waitForExist();
+    // The add form stays open for the next product; Esc closes it.
+    await browser.keys(Key.Escape);
+    await browser.pause(300);
 
     await click("Cash");
     await type("Opening float (Rs)", "5000");
@@ -111,18 +117,16 @@ describe("Phase 1 acceptance: an offline sale day", () => {
       await $("[role='option']").waitForExist();
       await browser.pause(120);
       await browser.keys(Key.Enter);
-      if (i === 1) {
-        await pressKeys(Key.F4);
-        await browser.keys("0771234567");
-        await seeText("New customer");
-        await browser.pause(120);
-        await browser.keys(Key.Enter);
-      }
       const total = await grandTotal();
       expect(total).toBe(`Rs ${(300 * i + 450).toLocaleString("en-US")}.00`);
       await pressKeys(Key.F9);
       await type("Salesperson no.", "1");
-      const cash = await field("Cash · Cash received (Rs)");
+      if (i === 1) {
+        // The customer's phone is taken at payment (it used to be F4 on the till).
+        await type("Customer phone", "0771234567");
+        await seeText("New customer");
+      }
+      const cash = await field("Cash Received (Rs)");
       await cash.waitForDisplayed();
       await cash.setValue("5000");
       await seeText("Change");
@@ -141,12 +145,12 @@ describe("Phase 1 acceptance: an offline sale day", () => {
     // Like a cashier, see the line in the cart before reaching for the bill discount.
     await browser.waitUntil(async () => (await grandTotal()) === "Rs 450.00");
     await pressKeys(Key.F7);
-    await type("Discount (Rs or %)", "5%");
+    await type("Discount (%)", "5");
     await click("Apply");
     expect(await grandTotal()).toBe("Rs 427.50");
     await pressKeys(Key.F9);
     await type("Salesperson no.", "1");
-    await click("Complete sale");
+    await click("Pay Now");
     await saleDone();
 
     await pressKeys(Key.F3);
@@ -157,19 +161,19 @@ describe("Phase 1 acceptance: an offline sale day", () => {
     // Like a cashier, see the line in the cart before reaching for the bill discount.
     await browser.waitUntil(async () => (await grandTotal()) === "Rs 450.00");
     await pressKeys(Key.F7);
-    await type("Discount (Rs or %)", "6%");
+    await type("Discount (%)", "6");
     await click("Apply");
     await seeText("Above your discount limit");
     await pressKeys(Key.F9);
     await type("Salesperson no.", "1");
-    await click("Complete sale");
+    await click("Pay Now");
     await approve("Kamal", SUP_PIN);
     await saleDone();
   });
 
   it("a cashier's void asks a supervisor and hands the cash back", async () => {
     await pressKeys(Key.F10);
-    const first = await $("//ul//button[not(@disabled)]");
+    const first = await $('//ul[@aria-label="Void a sale"]//button[not(@disabled)]');
     await first.waitForClickable();
     await first.click();
     await click("Void sale");
@@ -185,7 +189,9 @@ describe("Phase 1 acceptance: an offline sale day", () => {
     await type("Counted cash (Rs)", "8000");
     await click("Close and print Z-report");
     await click("Yes, close");
-    await seeText("Z-report");
+    // The Z-report goes to the receipt printer's queue (an on-screen preview only with "preview before print").
+    await seeText("Open a session");
+    await $(`//td[.//*[normalize-space()="Closed"]]`).waitForExist();
     await click("POS Terminal");
     await seeText("Open a cash session before selling.");
   });
