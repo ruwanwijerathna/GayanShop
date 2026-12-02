@@ -78,7 +78,10 @@ export function SettingsPage() {
             <RestoreSettings />
           </Can>
         </TabsContent>
-        <TabsContent value="sync" className={PANEL}>
+        <TabsContent
+          value="sync"
+          className="flex flex-col gap-6 motion-safe:animate-in motion-safe:fade-in-0"
+        >
           <SyncSettings />
         </TabsContent>
         <Can perm="SETTINGS_MANAGE">
