@@ -55,7 +55,7 @@ export function HeldSalesDialog(props: {
   );
 }
 
-const FUNCTION_ACTIONS: Exclude<PosAction, "phone">[] = [
+const FUNCTION_ACTIONS: PosAction[] = [
   "help",
   "quickSale",
   "search",

@@ -19,7 +19,15 @@ const KNOWN_FAULTS = new Set([
 
 // Amber, not red (doc §1.9 "printer or system problem"): the sale is saved, this is a hardware nag.
 const BAR =
-  "mb-4 flex flex-wrap items-center gap-3 border-b border-warning bg-warning/15 px-4 py-2 text-base text-foreground";
+  "mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/25 bg-amber-500/10 px-4 py-2.5 text-foreground shadow-xs";
+
+function BannerIcon({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-amber-500/15 text-amber-500">
+      {children}
+    </div>
+  );
+}
 
 /**
  * The persistent printer banner (doc §7.5): unprinted receipts from before a restart ("Print now / Skip",
@@ -42,43 +50,80 @@ export function PrinterBanner() {
     <div aria-live="polite">
       {s.recovered > 0 && (
         <div role="status" className={BAR}>
-          <Printer aria-hidden className="size-5 shrink-0" />
-          <span className="flex-1">{t("banner.recovered", { count: s.recovered })}</span>
-          <Button size="pos" onClick={() => resolve.mutate(true)} disabled={resolve.isPending}>
-            {t("banner.printNow")}
-          </Button>
-          <Button
-            size="pos"
-            variant="outline"
-            onClick={() => resolve.mutate(false)}
-            disabled={resolve.isPending}
-          >
-            {t("banner.skip")}
-          </Button>
+          <div className="flex min-w-0 items-center gap-3">
+            <BannerIcon>
+              <Printer aria-hidden className="size-4" />
+            </BannerIcon>
+            <p className="text-sm font-medium">{t("banner.recovered", { count: s.recovered })}</p>
+          </div>
+          <div className="flex shrink-0 items-center gap-2">
+            <Button
+              size="sm"
+              className="h-8 rounded-lg px-3 text-xs font-medium"
+              onClick={() => resolve.mutate(true)}
+              disabled={resolve.isPending}
+            >
+              {t("banner.printNow")}
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-8 rounded-lg px-3 text-xs font-medium"
+              onClick={() => resolve.mutate(false)}
+              disabled={resolve.isPending}
+            >
+              {t("banner.skip")}
+            </Button>
+          </div>
         </div>
       )}
       {s.health === "not_configured" && s.queued > 0 && (
         <div role="status" className={BAR}>
-          <Printer aria-hidden className="size-5 shrink-0" />
-          <span className="flex-1">{t("banner.notConfigured", { count: s.queued })}</span>
+          <div className="flex min-w-0 items-center gap-3">
+            <BannerIcon>
+              <Printer aria-hidden className="size-4" />
+            </BannerIcon>
+            <p className="text-sm font-medium">{t("banner.notConfigured", { count: s.queued })}</p>
+          </div>
         </div>
       )}
       {s.health === "unhealthy" && s.failed === 0 && (
         <div role="status" className={BAR}>
-          <TriangleAlert aria-hidden className="size-5 shrink-0" />
-          <span className="flex-1">{t("banner.notResponding")}</span>
+          <div className="flex min-w-0 items-center gap-3">
+            <BannerIcon>
+              <TriangleAlert aria-hidden className="size-4" />
+            </BannerIcon>
+            <p className="text-sm font-medium">{t("banner.notResponding")}</p>
+          </div>
         </div>
       )}
       {s.health !== "not_configured" && s.failed > 0 && (
         <div role="status" className={BAR}>
-          <TriangleAlert aria-hidden className="size-5 shrink-0" />
-          <span className="flex-1">{t("banner.waiting", { fault, count: waiting })}</span>
-          <Button size="pos" onClick={() => retry.mutate()} disabled={retry.isPending}>
-            {t("banner.retry")}
-          </Button>
-          <Button size="pos" variant="outline" onClick={() => dismiss.mutate()} disabled={dismiss.isPending}>
-            {t("banner.later")}
-          </Button>
+          <div className="flex min-w-0 items-center gap-3">
+            <BannerIcon>
+              <TriangleAlert aria-hidden className="size-4" />
+            </BannerIcon>
+            <p className="text-sm font-medium">{t("banner.waiting", { fault, count: waiting })}</p>
+          </div>
+          <div className="flex shrink-0 items-center gap-2">
+            <Button
+              size="sm"
+              className="h-8 rounded-lg px-3 text-xs font-medium"
+              onClick={() => retry.mutate()}
+              disabled={retry.isPending}
+            >
+              {t("banner.retry")}
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-8 rounded-lg px-3 text-xs font-medium"
+              onClick={() => dismiss.mutate()}
+              disabled={dismiss.isPending}
+            >
+              {t("banner.later")}
+            </Button>
+          </div>
         </div>
       )}
     </div>

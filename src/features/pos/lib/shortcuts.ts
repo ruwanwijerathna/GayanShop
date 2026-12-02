@@ -1,15 +1,14 @@
 // Till shortcut routing (doc §1.4, §1.9), as a pure function so every rule is unit-tested:
 // - nothing fires while the scanner is capturing (§7.1);
 // - nothing fires while a dialog is open (the dialog owns the keyboard; Radix handles its own Esc);
-// - in a text field only F-keys and Esc fire, except in the scan field, where Numpad + and Numpad / do too
-//   (they can't be part of a barcode, and focus always returns to the scan field);
+// - in a text field only F-keys and Esc fire, except in the scan field, where Numpad + does too
+//   (it can't be part of a barcode, and focus always returns to the scan field);
 // - Ctrl+L and Ctrl+Shift+L belong to the shell, not the till.
 
 export type PosAction =
   | "help"
   | "quickSale"
   | "search"
-  | "phone"
   | "lineDiscount"
   | "billDiscount"
   | "hold"
@@ -37,7 +36,6 @@ const F_KEYS: Record<string, PosAction> = {
   F1: "help",
   F2: "quickSale",
   F3: "search",
-  F4: "phone",
   F6: "lineDiscount",
   F7: "billDiscount",
   F8: "hold",
@@ -49,7 +47,6 @@ const F_KEYS: Record<string, PosAction> = {
 
 const NUMPAD: Record<string, PosAction> = {
   NumpadAdd: "pay",
-  NumpadDivide: "phone",
 };
 
 export function routeShortcut(e: KeyInput, ctx: ShortcutContext): PosAction | null {
@@ -67,7 +64,6 @@ export const SHORTCUT_LABELS: Record<PosAction, string> = {
   help: "F1",
   quickSale: "F2",
   search: "F3",
-  phone: "F4",
   lineDiscount: "F6",
   billDiscount: "F7",
   hold: "F8",

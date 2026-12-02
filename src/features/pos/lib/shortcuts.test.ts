@@ -15,7 +15,6 @@ describe("routeShortcut", () => {
     ["F1", "help"],
     ["F2", "quickSale"],
     ["F3", "search"],
-    ["F4", "phone"],
     ["F6", "lineDiscount"],
     ["F7", "billDiscount"],
     ["F8", "hold"],
@@ -25,7 +24,6 @@ describe("routeShortcut", () => {
     ["F12", "exchange"],
     ["Escape", "cancel"],
     ["NumpadAdd", "pay"],
-    ["NumpadDivide", "phone"],
   ])("%s → %s", (code, action) => {
     expect(routeShortcut(key(code), IDLE)).toBe(action);
   });

@@ -176,11 +176,20 @@ export function BackupReminder() {
     <Can perm="BACKUP_CREATE">
       <div
         role="status"
-        className="mb-4 flex flex-wrap items-center gap-3 border-b border-warning bg-warning/15 px-4 py-2 text-base"
+        className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/25 bg-amber-500/10 px-4 py-2.5 shadow-xs"
       >
-        <HardDriveDownload aria-hidden className="size-5 shrink-0" />
-        <span className="flex-1">{t("reminder")}</span>
-        <Button asChild size="pos" variant="outline">
+        <div className="flex min-w-0 items-center gap-3">
+          <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-amber-500/15 text-amber-500">
+            <HardDriveDownload aria-hidden className="size-4" />
+          </div>
+          <p className="text-sm font-medium text-foreground">{t("reminder")}</p>
+        </div>
+        <Button
+          asChild
+          size="sm"
+          variant="outline"
+          className="h-8 shrink-0 rounded-lg px-3 text-xs font-medium"
+        >
           <Link to="/settings">{t("reminderAction")}</Link>
         </Button>
       </div>

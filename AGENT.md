@@ -18,7 +18,7 @@
 - **Stack:** Tauri v2 (Rust core) + React 19 + TypeScript + Vite + Tailwind CSS v4 + shadcn/ui.
   - Local SQLite (WAL, `sqlx`), owned by Rust.
   - Supabase cloud sync later (Phase 3).
-  - English and Sinhala UI; receipts and labels in English.
+  - English and Sinhala UI; receipts in Sinhala (Noto Sans Sinhala) and labels in English.
 - **Policies (owner-final):**
   - Item-for-item exchange within 7 days of the sale's business date (decision #26): no cash refunds and no credit notes, ever. After 7 days a supervisor or owner PIN is required. Returned goods go straight back into stock.
   - A cashier's mistake is corrected by a same-session void with a supervisor PIN and a mandatory reason. Exchange orders can't be voided.
@@ -77,7 +77,7 @@ Every block must comply. Reviewers and gates enforce them.
 - Tailwind v4 tokens + shadcn/ui. Components use semantic tokens only, never raw hex.
 - **Touch targets ≥ 48×48 px**, with ≥ 8 px between them, on the till and in dialogs. **Pay** and the keypad are 64 px.
 - **Keyboard-first:**
-  - F1 help, **F2 quick sale, F3 search, F4 phone, F9 Pay**, F6/F7 line and bill discount, F8 hold, F10 void, F11 recall, Esc cancel, Ctrl+L lock, Ctrl+Shift+L language, Numpad `+` pay, Numpad `/` phone.
+  - F1 help, **F2 quick sale, F3 search, F9 Pay**, F6/F7 line and bill discount, F8 hold, F10 void, F11 recall, F12 exchange, Esc cancel, Ctrl+L lock, Ctrl+Shift+L language, Numpad `+` pay.
   - Visible `<Kbd>` badges on till buttons.
   - Focus always returns to the scan field.
 - Contrast: till text ≥ 7:1, other text ≥ 4.5:1, control borders and focus ring ≥ 3:1. Light and dark themes come from tokens (zinc neutrals, **emerald** for success/Pay).

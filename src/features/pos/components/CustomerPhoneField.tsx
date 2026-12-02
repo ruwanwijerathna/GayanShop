@@ -1,7 +1,6 @@
 import { Phone, X } from "lucide-react";
 import type { KeyboardEvent, Ref } from "react";
 import { useTranslation } from "react-i18next";
-import { Kbd } from "@/components/common/Kbd";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useCustomerLookup } from "@/db/hooks";
@@ -65,7 +64,6 @@ export function CustomerPhoneField({
       <label htmlFor="customer-phone" className="flex items-center gap-2 text-sm font-medium">
         <Phone aria-hidden className="size-4" />
         {t("customer.label")}
-        <Kbd>F4</Kbd>
       </label>
       <div className="flex gap-2">
         <Input
