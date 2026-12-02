@@ -318,7 +318,7 @@ pub async fn status(db: &Db, now: DateTime<Utc>) -> AppResult<BackupStatus> {
 // ───────── automatic backups (doc §8 Phase 4, Block 4.1) ─────────
 //
 // Every hour the same engine takes a verified snapshot into `<data dir>\backups\auto` while the till keeps
-// selling. Rotation keeps the 48 newest (two days of hourlies) plus the newest of each of the last 30
+// selling. Rotation keeps the 168 newest (one week of hourlies) plus the newest of each of the last 180
 // business days (store calendar, 04:00 cutoff). Only files named `auto-….db` in that folder are deleted,
 // never the newest. A successful automatic backup is recorded in the status, not the audit log; a failure is
 // audited once (`BACKUP_FAILED`) until one succeeds again (decision #22).
@@ -327,8 +327,8 @@ pub const AUTO_DIR: &str = "auto";
 pub const LAST_AUTO_AT: &str = "backup.last_auto_at";
 pub const LAST_AUTO_PATH: &str = "backup.last_auto_path";
 pub const AUTO_ERROR: &str = "backup.auto_error";
-pub const HOURLY_KEEP: usize = 48;
-pub const DAILY_KEEP: usize = 30;
+pub const HOURLY_KEEP: usize = 168;
+pub const DAILY_KEEP: usize = 180;
 
 /// How often the automatic backup runs.
 pub fn auto_every() -> chrono::Duration {

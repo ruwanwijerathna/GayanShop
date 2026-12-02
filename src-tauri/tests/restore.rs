@@ -59,11 +59,11 @@ fn colombo() -> StoreCalendar {
 }
 
 #[test]
-fn rotation_keeps_48_hourlies_and_one_per_business_day_for_30_days() {
+fn rotation_keeps_168_hourlies_and_one_per_business_day_for_180_days() {
     let cal = colombo();
-    // Forty days of hourly backups, ending 2026-11-09 12:00 Colombo (06:30 UTC).
+    // 200 days of hourly backups, ending 2026-11-09 12:00 Colombo (06:30 UTC).
     let end = Utc.with_ymd_and_hms(2026, 11, 9, 6, 30, 0).unwrap();
-    let all: Vec<(String, chrono::DateTime<Utc>)> = (0..40 * 24)
+    let all: Vec<(String, chrono::DateTime<Utc>)> = (0..200 * 24)
         .map(|h| {
             let at = end - Duration::hours(h);
             (backup::auto_name("T01", at, cal.timezone), at)
@@ -72,17 +72,17 @@ fn rotation_keeps_48_hourlies_and_one_per_business_day_for_30_days() {
     let keep = backup::rotation_keep(&all, &cal);
     let newest = &all[0].0;
     assert!(keep.contains(newest), "never the newest");
-    for (name, _) in all.iter().take(48) {
-        assert!(keep.contains(name), "the 48 newest are kept");
+    for (name, _) in all.iter().take(backup::HOURLY_KEEP) {
+        assert!(keep.contains(name), "the 168 newest are kept");
     }
     let days: std::collections::BTreeSet<_> =
         all.iter().filter(|(n, _)| keep.contains(n)).map(|(_, at)| cal.business_date(*at)).collect();
-    assert_eq!(days.len(), 30, "30 business days are represented");
+    assert_eq!(days.len(), backup::DAILY_KEEP, "180 business days are represented");
     // Beyond the hourlies, exactly one per business day, the newest of that day.
-    let older: Vec<_> = all.iter().skip(48).filter(|(n, _)| keep.contains(n)).collect();
+    let older: Vec<_> = all.iter().skip(backup::HOURLY_KEEP).filter(|(n, _)| keep.contains(n)).collect();
     let older_days: std::collections::BTreeSet<_> = older.iter().map(|(_, at)| cal.business_date(*at)).collect();
     assert_eq!(older.len(), older_days.len());
-    assert!(keep.len() < 48 + 30, "{} kept", keep.len());
+    assert!(keep.len() < backup::HOURLY_KEEP + backup::DAILY_KEEP, "{} kept", keep.len());
 
     // The business day turns at 04:00 Colombo, not midnight: 03:30 belongs to the day before.
     let before = Utc.with_ymd_and_hms(2026, 11, 8, 22, 0, 0).unwrap(); // 03:30 on the 9th
