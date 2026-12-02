@@ -18,7 +18,7 @@
   },
   "restore": {
     "title": "Restore from a backup",
-    "intro": "Replace this counter's data with a backup. The current data is backed up first, the app restarts, and you finish the restore with your PIN before the till opens again.",
+    "intro": "Restore this counter from a backup (restarts app; PIN required).",
     "none": "No backups on this counter yet.",
     "pickFile": "Choose a backup file…",
     "kind": {
