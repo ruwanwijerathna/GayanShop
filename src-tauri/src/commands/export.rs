@@ -73,13 +73,9 @@ pub async fn export_pdf_bytes(
 ) -> AppResult<Option<String>> {
     require(&state.auth, state.clock.as_ref(), Perm::REPORT_SALES, "export_pdf", None)?;
     let (tx, rx) = oneshot::channel();
-    app.dialog()
-        .file()
-        .set_file_name(&default_name)
-        .add_filter("PDF", &["pdf"])
-        .save_file(move |file| {
-            let _ = tx.send(file.and_then(|f| f.into_path().ok()));
-        });
+    app.dialog().file().set_file_name(&default_name).add_filter("PDF", &["pdf"]).save_file(move |file| {
+        let _ = tx.send(file.and_then(|f| f.into_path().ok()));
+    });
     let picked = rx.await.map_err(|_| AppError::internal("save dialog closed"))?;
     let Some(path) = picked else {
         return Ok(None);

@@ -588,10 +588,12 @@ describe("PosScreen", () => {
       stored = null;
       return ok(null);
     });
-    let togglePos: (show: boolean) => void = () => {};
+    const control: { togglePos: (show: boolean) => void } = { togglePos: () => {} };
     function Harness() {
       const [show, setShow] = useState(true);
-      togglePos = setShow;
+      useEffect(() => {
+        control.togglePos = setShow;
+      }, []);
       return show ? (
         <As perms={["SALE_CREATE", "QUICK_SALE"]}>
           <PosScreen />
@@ -604,8 +606,8 @@ describe("PosScreen", () => {
     expect(commands.cartDiscardCurrent).toHaveBeenCalled();
 
     // Simulate navigating away and back to PosScreen while keeping the same QueryClient cache.
-    await act(async () => togglePos(false));
-    await act(async () => togglePos(true));
+    await act(async () => control.togglePos(false));
+    await act(async () => control.togglePos(true));
     await screen.findByLabelText(/Scan or search/);
     expect(screen.queryByRole("button", { name: "Recover cart" })).not.toBeInTheDocument();
   });

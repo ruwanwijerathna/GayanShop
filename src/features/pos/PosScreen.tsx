@@ -266,7 +266,7 @@ function Till() {
       unsubscribe();
       if (timer !== null) window.clearTimeout(timer);
     };
-  }, []);
+  }, [qc]);
 
   // The emerald "Sale complete" banner never blocks the next scan, and goes after 2 s.
   useEffect(() => {

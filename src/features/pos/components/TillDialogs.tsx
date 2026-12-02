@@ -97,11 +97,7 @@ export function HelpDialog({ onClose }: { onClose: () => void }) {
             </h3>
             <dl className="divide-y divide-border/40">
               {FUNCTION_ACTIONS.map((a) => (
-                <ShortcutRow
-                  key={a}
-                  keys={<Kbd>{SHORTCUT_LABELS[a]}</Kbd>}
-                  label={t(`help.keys.${a}`)}
-                />
+                <ShortcutRow key={a} keys={<Kbd>{SHORTCUT_LABELS[a]}</Kbd>} label={t(`help.keys.${a}`)} />
               ))}
             </dl>
           </section>

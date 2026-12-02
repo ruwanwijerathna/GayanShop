@@ -179,7 +179,8 @@ describe("CustomersScreen", () => {
   it("erases personal data only after the explained confirmation", async () => {
     const profile = await openNimal();
     fireEvent.click(await within(profile).findByRole("button", { name: "Erase personal data" }));
-    const dialog = (await screen.findAllByRole("dialog")).at(-1)!;
+    const dialog = (await screen.findAllByRole("dialog")).at(-1);
+    if (!dialog) throw new Error("no erase dialog");
     expect(within(dialog).getByText(/old visits stay anonymous/)).toBeInTheDocument();
     expect(commands.eraseCustomer).not.toHaveBeenCalled();
     fireEvent.click(within(dialog).getByRole("button", { name: "Erase" }));

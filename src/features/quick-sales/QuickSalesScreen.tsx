@@ -52,8 +52,7 @@ const FIELD = "h-12 text-base";
 const EMPTY_QUICK_SALES: QuickSaleRow[] = [];
 const FILTERS: (QuickSaleStatus | null)[] = ["new", null, "promoted", "ignored"];
 const toFilterKey = (f: QuickSaleStatus | null) => f ?? "all";
-const fromFilterKey = (k: string): QuickSaleStatus | null =>
-  k === "all" ? null : (k as QuickSaleStatus);
+const fromFilterKey = (k: string): QuickSaleStatus | null => (k === "all" ? null : (k as QuickSaleStatus));
 
 function Detail({ row, onDone }: { row: QuickSaleRow; onDone: () => void }) {
   const { t, i18n } = useTranslation(["quickSales", "common"]);
@@ -243,6 +242,7 @@ function Detail({ row, onDone }: { row: QuickSaleRow; onDone: () => void }) {
 }
 
 export function QuickSalesScreen() {
+  "use no memo";
   const { t } = useTranslation(["quickSales", "common"]);
   const [show, setShow] = useState<QuickSaleStatus | null>("new");
   const [search, setSearch] = useState("");
@@ -351,6 +351,7 @@ export function QuickSalesScreen() {
     [t],
   );
 
+  // eslint-disable-next-line react-hooks/incompatible-library -- TanStack Table v8 is not React-Compiler-safe; opted out above
   const table = useReactTable({
     data: rows,
     columns,
@@ -359,7 +360,9 @@ export function QuickSalesScreen() {
     onColumnVisibilityChange: setColumnVisibility,
     onGlobalFilterChange: setSearch,
     globalFilterFn: (row, _colId, filterValue) => {
-      const q = String(filterValue ?? "").trim().toLowerCase();
+      const q = String(filterValue ?? "")
+        .trim()
+        .toLowerCase();
       if (!q) return true;
       return (
         row.original.display_name.toLowerCase().includes(q) ||
@@ -405,11 +408,7 @@ export function QuickSalesScreen() {
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             {FILTERS.map((f) => (
-              <DropdownMenuItem
-                key={toFilterKey(f)}
-                className="min-h-11"
-                onSelect={() => changeFilter(f)}
-              >
+              <DropdownMenuItem key={toFilterKey(f)} className="min-h-11" onSelect={() => changeFilter(f)}>
                 {t(`filters.${toFilterKey(f)}`)}
               </DropdownMenuItem>
             ))}

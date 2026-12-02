@@ -44,7 +44,17 @@ const FILTER_FIELD = "w-auto min-w-40 rounded-xl";
 const PAGE_FETCH = 200;
 const EMPTY_HISTORY: Row[] = [];
 const SKELETON_ROWS = 6;
-const HIDEABLE = ["date", "counter", "cashier", "status", "float", "sales", "expected", "counted", "difference"] as const;
+const HIDEABLE = [
+  "date",
+  "counter",
+  "cashier",
+  "status",
+  "float",
+  "sales",
+  "expected",
+  "counted",
+  "difference",
+] as const;
 
 type Range = "7" | "30" | "90" | "all" | "custom";
 const RANGE_DAYS = { "7": 7, "30": 30, "90": 90 } as const;
@@ -158,7 +168,9 @@ function History({ today }: { today: string }) {
       {
         id: "counter",
         accessorFn: (r) => r.device_code,
-        header: ({ column }) => <DataTableColumnHeader column={column} title={t("history.columns.counter")} />,
+        header: ({ column }) => (
+          <DataTableColumnHeader column={column} title={t("history.columns.counter")} />
+        ),
         cell: ({ row }) => (
           <Badge variant="outline" className="font-mono font-medium">
             {row.original.device_code}
@@ -168,7 +180,9 @@ function History({ today }: { today: string }) {
       {
         id: "cashier",
         accessorFn: (r) => r.session.opened_by_name,
-        header: ({ column }) => <DataTableColumnHeader column={column} title={t("history.columns.cashier")} />,
+        header: ({ column }) => (
+          <DataTableColumnHeader column={column} title={t("history.columns.cashier")} />
+        ),
         cell: ({ row }) => {
           const s = row.original.session;
           return (
@@ -227,7 +241,11 @@ function History({ today }: { today: string }) {
         id: "expected",
         accessorFn: (r) => r.session.expected_cash ?? -1,
         header: ({ column }) => (
-          <DataTableColumnHeader column={column} title={t("history.columns.expected")} className="justify-end" />
+          <DataTableColumnHeader
+            column={column}
+            title={t("history.columns.expected")}
+            className="justify-end"
+          />
         ),
         cell: ({ row }) => {
           const v = row.original.session.expected_cash;
@@ -242,7 +260,11 @@ function History({ today }: { today: string }) {
         id: "counted",
         accessorFn: (r) => r.session.counted_cash ?? -1,
         header: ({ column }) => (
-          <DataTableColumnHeader column={column} title={t("history.columns.counted")} className="justify-end" />
+          <DataTableColumnHeader
+            column={column}
+            title={t("history.columns.counted")}
+            className="justify-end"
+          />
         ),
         cell: ({ row }) => {
           const v = row.original.session.counted_cash;
@@ -257,7 +279,11 @@ function History({ today }: { today: string }) {
         id: "difference",
         accessorFn: (r) => r.session.variance ?? 0,
         header: ({ column }) => (
-          <DataTableColumnHeader column={column} title={t("history.columns.difference")} className="justify-end" />
+          <DataTableColumnHeader
+            column={column}
+            title={t("history.columns.difference")}
+            className="justify-end"
+          />
         ),
         cell: ({ row }) => {
           const s = row.original.session;

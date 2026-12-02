@@ -778,10 +778,9 @@ pub async fn close(db: &Db, ctx: &WriteCtx, actor: &Actor, input: &CloseInput) -
     )
     .await?;
     let report = z_report(tx.conn(), &session_id, &ctx.now).await?;
-    let preview_before_print =
-        crate::hardware::printer::load_profile(&db.pool, print_jobs::RECEIPT_PRINTER)
-            .await?
-            .is_some_and(|p| p.preview_before_print);
+    let preview_before_print = crate::hardware::printer::load_profile(&db.pool, print_jobs::RECEIPT_PRINTER)
+        .await?
+        .is_some_and(|p| p.preview_before_print);
     if !preview_before_print {
         let payload = serde_json::to_value(&report).map_err(|e| AppError::internal(e.to_string()))?;
         print_jobs::enqueue(tx.conn(), ctx, PrintKind::ZReport, Some(&session_id), &payload).await?;

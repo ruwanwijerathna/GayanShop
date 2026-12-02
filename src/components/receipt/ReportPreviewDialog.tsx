@@ -1,5 +1,5 @@
 import { Printer } from "lucide-react";
-import { useEffect } from "react";
+import { useCallback, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -20,13 +20,15 @@ export function ReportPreviewDialog({
   const { t } = useTranslation(["reports", "common"]);
   const header = useReceiptHeader();
 
-  const triggerPrint = () => {
+  const triggerPrint = useCallback(() => {
     if (!report) return;
-    usePrintReceiptStore.getState().printTemplate({ type: "report_summary", data: report }, { reprint: false });
+    usePrintReceiptStore
+      .getState()
+      .printTemplate({ type: "report_summary", data: report }, { reprint: false });
     playCue("tick");
     toast.success(t("reports:printSent"));
     onClose();
-  };
+  }, [report, t, onClose]);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -37,7 +39,7 @@ export function ReportPreviewDialog({
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [report]);
+  }, [report, triggerPrint]);
 
   return (
     <Dialog open={Boolean(report)} onOpenChange={(o) => !o && onClose()}>
@@ -58,7 +60,12 @@ export function ReportPreviewDialog({
         )}
         <DialogFooter className="flex shrink-0 flex-row items-center justify-between gap-3 border-t pt-2 sm:justify-between">
           {report && (
-            <Button type="button" size="pos" className="flex-1 text-base font-semibold" onClick={triggerPrint}>
+            <Button
+              type="button"
+              size="pos"
+              className="flex-1 text-base font-semibold"
+              onClick={triggerPrint}
+            >
               <Printer className="mr-2 size-5" />
               {t("common:receipt.print", { defaultValue: "Print" })}
             </Button>

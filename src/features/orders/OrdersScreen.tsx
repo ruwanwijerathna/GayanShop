@@ -163,7 +163,10 @@ function FiltersDialog({
         </DialogHeader>
         <div className="flex flex-col gap-4 py-2">
           <Can perm="REPORT_SALES">
-            <CounterFilter value={extras.deviceId} onChange={(deviceId) => onChange({ ...extras, deviceId })} />
+            <CounterFilter
+              value={extras.deviceId}
+              onChange={(deviceId) => onChange({ ...extras, deviceId })}
+            />
           </Can>
           <div className="flex flex-col gap-2">
             <Label htmlFor="bills-kind">{t("filters.kind")}</Label>
@@ -446,7 +449,12 @@ function Bills({ today, scanned }: { today: string; scanned: ScannedBill | null 
   const loading = pages.isLoading;
   const pageCount = table.getPageCount();
   useEffect(() => {
-    if (pages.hasNextPage && !pages.isFetchingNextPage && pageCount > 0 && pagination.pageIndex >= pageCount - 1) {
+    if (
+      pages.hasNextPage &&
+      !pages.isFetchingNextPage &&
+      pageCount > 0 &&
+      pagination.pageIndex >= pageCount - 1
+    ) {
       void pages.fetchNextPage();
     }
   }, [pages, pageCount, pagination.pageIndex]);

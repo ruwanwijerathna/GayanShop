@@ -127,13 +127,7 @@ function fmt(v: number | null, money: boolean): string {
   return money ? formatMoney(v) : String(v);
 }
 
-function Pnl({
-  current,
-  previous,
-}: {
-  current: FinancialSummary;
-  previous: FinancialSummary | null;
-}) {
+function Pnl({ current, previous }: { current: FinancialSummary; previous: FinancialSummary | null }) {
   const { t } = useTranslation("reports");
   const lines = LINES.filter((l) => l.get(current) !== null);
   return (
@@ -159,10 +153,7 @@ function Pnl({
           return (
             <TableRow
               key={l.key}
-              className={cn(
-                l.strong && "bg-muted/20 font-semibold",
-                isNetProfit && "bg-muted/40 font-bold",
-              )}
+              className={cn(l.strong && "bg-muted/20 font-semibold", isNetProfit && "bg-muted/40 font-bold")}
             >
               <TableCell className={cn("px-4 py-2.5", isNetProfit && "py-3 text-base sm:text-lg")}>
                 {t(`metrics.${l.key}`)}
@@ -214,6 +205,7 @@ function Pnl({
 }
 
 function SalesBy({ period, deviceId }: { period: Period; deviceId: string | null }) {
+  "use no memo";
   const { t } = useTranslation("reports");
   const [dimension, setDimension] = useState<SalesDimension>("product");
   const [search, setSearch] = useState("");
@@ -232,9 +224,7 @@ function SalesBy({ period, deviceId }: { period: Period; deviceId: string | null
           <DataTableColumnHeader column={column} title={t(`salesBy.by.${dimension}`)} />
         ),
         accessorFn: (r) => r.label ?? none,
-        cell: ({ row }) => (
-          <span className="font-medium">{row.original.label ?? none}</span>
-        ),
+        cell: ({ row }) => <span className="font-medium">{row.original.label ?? none}</span>,
       },
       {
         id: "qty",
@@ -276,6 +266,7 @@ function SalesBy({ period, deviceId }: { period: Period; deviceId: string | null
     return base;
   }, [t, dimension, none, hasCost]);
 
+  // eslint-disable-next-line react-hooks/incompatible-library -- TanStack Table v8 is not React-Compiler-safe; opted out above
   const table = useReactTable({
     data: rows,
     columns,
@@ -284,7 +275,9 @@ function SalesBy({ period, deviceId }: { period: Period; deviceId: string | null
     onColumnVisibilityChange: setColumnVisibility,
     onGlobalFilterChange: setSearch,
     globalFilterFn: (row, _colId, filterValue) => {
-      const q = String(filterValue ?? "").trim().toLowerCase();
+      const q = String(filterValue ?? "")
+        .trim()
+        .toLowerCase();
       if (!q) return true;
       return (row.original.label ?? none).toLowerCase().includes(q);
     },
@@ -538,7 +531,9 @@ function Reports({ today }: { today: string }) {
       setPrintPreview(payload);
       return;
     }
-    usePrintReceiptStore.getState().printTemplate({ type: "report_summary", data: payload }, { reprint: false });
+    usePrintReceiptStore
+      .getState()
+      .printTemplate({ type: "report_summary", data: payload }, { reprint: false });
     playCue("tick");
     toast.success(t("printSent"));
   };
@@ -646,9 +641,24 @@ function Reports({ today }: { today: string }) {
         <dl className="grid grid-cols-2 gap-4 xl:grid-cols-4">
           {(
             [
-              { key: "net_sales", value: s.current.net_sales, prev: s.previous?.net_sales ?? null, money: true },
-              { key: "sales_count", value: s.current.sales_count, prev: s.previous?.sales_count ?? null, money: false },
-              { key: "avg_basket", value: s.current.avg_basket, prev: s.previous?.avg_basket ?? null, money: true },
+              {
+                key: "net_sales",
+                value: s.current.net_sales,
+                prev: s.previous?.net_sales ?? null,
+                money: true,
+              },
+              {
+                key: "sales_count",
+                value: s.current.sales_count,
+                prev: s.previous?.sales_count ?? null,
+                money: false,
+              },
+              {
+                key: "avg_basket",
+                value: s.current.avg_basket,
+                prev: s.previous?.avg_basket ?? null,
+                money: true,
+              },
               ...(s.current.gross_profit !== null
                 ? [
                     {
@@ -663,7 +673,10 @@ function Reports({ today }: { today: string }) {
           ).map((kpi) => {
             const pct = kpi.prev !== null ? changeBp(kpi.value, kpi.prev) : null;
             return (
-              <div key={kpi.key} className="flex flex-col gap-1 rounded-xl border border-border bg-card p-4 shadow-sm">
+              <div
+                key={kpi.key}
+                className="flex flex-col gap-1 rounded-xl border border-border bg-card p-4 shadow-sm"
+              >
                 <dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
                   {t(`dashboard.kpis.${kpi.key}`)}
                 </dt>
@@ -716,13 +729,10 @@ function Reports({ today }: { today: string }) {
               <div className="overflow-x-auto">
                 <Pnl current={s.current} previous={s.previous} />
               </div>
-              {(s.current.cogs === null ||
-                (s.current.unknown_cost_net > 0 && s.current.cogs !== null)) && (
+              {(s.current.cogs === null || (s.current.unknown_cost_net > 0 && s.current.cogs !== null)) && (
                 <div className="flex flex-col gap-1 border-t border-border/60 px-4 py-3 text-xs text-muted-foreground">
                   {s.current.cogs === null && <p>{t("noCosts")}</p>}
-                  {s.current.unknown_cost_net > 0 && s.current.cogs !== null && (
-                    <p>{t("unknownCostNote")}</p>
-                  )}
+                  {s.current.unknown_cost_net > 0 && s.current.cogs !== null && <p>{t("unknownCostNote")}</p>}
                 </div>
               )}
             </Card>

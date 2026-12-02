@@ -180,7 +180,10 @@ describe("Bills", () => {
     renderAs(MANAGER);
     const grid = await screen.findByRole("grid", { name: "Bills" });
     await within(grid).findByText("T01-20261108-0001");
-    fireEvent.pointerDown(within(grid).getByRole("button", { name: /Receipt no\./ }), { button: 0, ctrlKey: false });
+    fireEvent.pointerDown(within(grid).getByRole("button", { name: /Receipt no\./ }), {
+      button: 0,
+      ctrlKey: false,
+    });
     fireEvent.click(await screen.findByRole("menuitem", { name: "Asc" }));
     const receipts = within(grid)
       .getAllByRole("row")

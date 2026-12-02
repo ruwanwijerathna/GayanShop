@@ -104,7 +104,11 @@ function RegisterForm({ again, defaultUrl }: { again: boolean; defaultUrl: strin
           {t("settings.registered", { code: register.data.device_code })}
         </p>
       )}
-      <Button type="submit" className="h-9 self-start rounded-lg px-4 text-sm font-medium" disabled={register.isPending}>
+      <Button
+        type="submit"
+        className="h-9 self-start rounded-lg px-4 text-sm font-medium"
+        disabled={register.isPending}
+      >
         {register.isPending ? t("settings.registering") : t("settings.register")}
       </Button>
     </form>
@@ -138,7 +142,9 @@ function DeadOps() {
               <span className="block font-mono text-xs sm:text-sm">
                 {t("settings.deadRow", { table: op.table_name, id: op.row_id })}
               </span>
-              {op.last_error && <span className="mt-0.5 block text-xs text-destructive">{op.last_error}</span>}
+              {op.last_error && (
+                <span className="mt-0.5 block text-xs text-destructive">{op.last_error}</span>
+              )}
             </span>
             <Button
               type="button"
@@ -217,7 +223,9 @@ export function SyncSettings() {
       icon={<CloudCog />}
       title={t("settings.title")}
       description={t("settings.intro")}
-      badge={s ? <StatusPill tone={pillTone}>{t(`pill.${s.state}`, { count: s.pending })}</StatusPill> : undefined}
+      badge={
+        s ? <StatusPill tone={pillTone}>{t(`pill.${s.state}`, { count: s.pending })}</StatusPill> : undefined
+      }
       footer={
         registered ? (
           <>
@@ -305,14 +313,23 @@ export function SyncSettings() {
         {showForm && <RegisterForm again={registered} defaultUrl={info.data?.server_url ?? ""} />}
         <DeadOps />
       </Can>
-      <section className="flex flex-col gap-2.5 rounded-lg border border-border/60 bg-muted/20 p-4" aria-labelledby="sync-log-title">
-        <h3 id="sync-log-title" className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
+      <section
+        className="flex flex-col gap-2.5 rounded-lg border border-border/60 bg-muted/20 p-4"
+        aria-labelledby="sync-log-title"
+      >
+        <h3
+          id="sync-log-title"
+          className="text-sm font-semibold uppercase tracking-wider text-muted-foreground"
+        >
           {t("settings.logTitle")}
         </h3>
         {logs.data?.length ? (
           <ul className="flex flex-col divide-y divide-border/40 text-sm">
             {logs.data.map((l) => (
-              <li key={l.id} className="flex flex-wrap items-center justify-between gap-2 py-2 first:pt-0 last:pb-0">
+              <li
+                key={l.id}
+                className="flex flex-wrap items-center justify-between gap-2 py-2 first:pt-0 last:pb-0"
+              >
                 <span className="font-mono text-xs text-muted-foreground">{when(l.started_at, lang)}</span>
                 <span>
                   {t("settings.logRow", {

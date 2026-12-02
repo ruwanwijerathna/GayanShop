@@ -1,5 +1,5 @@
 import { Printer } from "lucide-react";
-import { useEffect } from "react";
+import { useCallback, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -21,13 +21,13 @@ export function ZReportDialog({ report, onClose, isReprint = true }: ZReportDial
   const { t } = useTranslation(["cash", "common"]);
   const header = useReceiptHeader();
 
-  const triggerPrint = () => {
+  const triggerPrint = useCallback(() => {
     if (!report) return;
     usePrintReceiptStore.getState().printTemplate({ type: "z_report", data: report }, { reprint: isReprint });
     playCue("tick");
     toast.success(t("cash:z.printed"));
     onClose();
-  };
+  }, [report, isReprint, t, onClose]);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -38,7 +38,7 @@ export function ZReportDialog({ report, onClose, isReprint = true }: ZReportDial
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [report, isReprint]);
+  }, [report, triggerPrint]);
 
   return (
     <Dialog open={Boolean(report)} onOpenChange={(o) => !o && onClose()}>
@@ -56,17 +56,18 @@ export function ZReportDialog({ report, onClose, isReprint = true }: ZReportDial
         {report && (
           <div className="flex min-h-0 flex-1 items-start justify-center overflow-y-auto rounded-md border bg-neutral-100/70 px-2 py-2">
             <div className="h-fit w-full max-w-[72mm] rounded border border-border bg-white shadow-sm">
-              <ZReportTemplate
-                report={report}
-                logo={header.data?.logo}
-                storeName={header.data?.store_name}
-              />
+              <ZReportTemplate report={report} logo={header.data?.logo} storeName={header.data?.store_name} />
             </div>
           </div>
         )}
         <DialogFooter className="flex shrink-0 flex-row items-center justify-between gap-3 border-t pt-2 sm:justify-between">
           {report && (
-            <Button type="button" size="pos" className="flex-1 text-base font-semibold" onClick={triggerPrint}>
+            <Button
+              type="button"
+              size="pos"
+              className="flex-1 text-base font-semibold"
+              onClick={triggerPrint}
+            >
               <Printer className="mr-2 size-5" />
               {t("common:receipt.print", { defaultValue: "Print" })}
             </Button>

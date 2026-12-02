@@ -34,25 +34,14 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
-import type {
-  CustomerProfile,
-  CustomerRow,
-  CustomerSort,
-  Granularity,
-  Period,
-  TopItem,
-} from "@/db/bindings";
+import type { CustomerProfile, CustomerRow, CustomerSort, Granularity, Period, TopItem } from "@/db/bindings";
 import { CommandError } from "@/db/client";
 import {
   useBusinessToday,
@@ -198,9 +187,7 @@ function TopList({ title, items, none }: { title: string; items: TopItem[]; none
             <li key={i.id ?? "none"} className="flex items-center gap-2 py-1.5 first:pt-0 last:pb-0">
               <span className="min-w-0 flex-1 truncate">{i.name ?? none}</span>
               <span className="font-mono text-xs text-muted-foreground">×{i.qty}</span>
-              <span className="w-24 text-right font-mono font-medium tabular-nums">
-                {formatMoney(i.net)}
-              </span>
+              <span className="w-24 text-right font-mono font-medium tabular-nums">{formatMoney(i.net)}</span>
             </li>
           ))}
         </ul>
@@ -264,7 +251,13 @@ function EraseButton({ id, onErased }: { id: string; onErased: () => void }) {
   const [confirm, setConfirm] = useState(false);
   return (
     <>
-      <Button type="button" size="sm" variant="destructive" className="gap-1.5" onClick={() => setConfirm(true)}>
+      <Button
+        type="button"
+        size="sm"
+        variant="destructive"
+        className="gap-1.5"
+        onClick={() => setConfirm(true)}
+      >
         <Eraser className="size-4" aria-hidden />
         {t("erase.action")}
       </Button>
@@ -316,10 +309,7 @@ function Profile({ id, onClose }: { id: string; onClose: () => void }) {
   const profile = useCustomerProfile(id);
   const p = profile.data;
   return (
-    <section
-      className="flex flex-col gap-5 p-6"
-      aria-label={t("profile.title")}
-    >
+    <section className="flex flex-col gap-5 p-6" aria-label={t("profile.title")}>
       <ErrorText error={profile.error} />
       {p && (
         <>
@@ -399,6 +389,7 @@ function Profile({ id, onClose }: { id: string; onClose: () => void }) {
 }
 
 function CustomerList({ onOpen }: { onOpen: (id: string) => void }) {
+  "use no memo";
   const { t } = useTranslation(["customers", "common"]);
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState<CustomerSort>("spend");
@@ -412,18 +403,14 @@ function CustomerList({ onOpen }: { onOpen: (id: string) => void }) {
         id: "name",
         header: ({ column }) => <DataTableColumnHeader column={column} title={t("columns.name")} />,
         accessorFn: (r) => r.display_name ?? t("unnamed"),
-        cell: ({ row }) => (
-          <span className="font-medium">{row.original.display_name ?? t("unnamed")}</span>
-        ),
+        cell: ({ row }) => <span className="font-medium">{row.original.display_name ?? t("unnamed")}</span>,
       },
       {
         id: "phone",
         header: ({ column }) => <DataTableColumnHeader column={column} title={t("columns.phone")} />,
         accessorFn: (r) => r.phone_display ?? "",
         cell: ({ row }) => (
-          <span className="font-mono text-sm text-muted-foreground">
-            {row.original.phone_display ?? "—"}
-          </span>
+          <span className="font-mono text-sm text-muted-foreground">{row.original.phone_display ?? "—"}</span>
         ),
       },
       {
@@ -474,6 +461,7 @@ function CustomerList({ onOpen }: { onOpen: (id: string) => void }) {
     [t],
   );
 
+  // eslint-disable-next-line react-hooks/incompatible-library -- TanStack Table v8 is not React-Compiler-safe; opted out above
   const table = useReactTable({
     data: rows,
     columns,

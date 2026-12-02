@@ -100,7 +100,9 @@ export function BackupSettings() {
           <Clock className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
           <p className="text-sm font-medium">
             {s?.last_at
-              ? t("last", { when: relativeTime(s.last_at, status.dataUpdatedAt, i18n.resolvedLanguage ?? "en") })
+              ? t("last", {
+                  when: relativeTime(s.last_at, status.dataUpdatedAt, i18n.resolvedLanguage ?? "en"),
+                })
               : t("never")}
           </p>
         </div>
@@ -146,7 +148,9 @@ export function BackupSettings() {
           <CheckCircle2 aria-hidden className="mt-0.5 size-4 shrink-0" />
           <div className="flex min-w-0 flex-col gap-1">
             <p className="font-medium">{t("done", { path: backup.data.path })}</p>
-            <p className="font-mono text-xs break-all opacity-90">{t("hash", { hash: backup.data.sha256 })}</p>
+            <p className="font-mono text-xs break-all opacity-90">
+              {t("hash", { hash: backup.data.sha256 })}
+            </p>
           </div>
         </div>
       )}

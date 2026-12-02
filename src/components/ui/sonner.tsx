@@ -16,8 +16,7 @@ const Toaster = ({ ...props }: ToasterProps) => {
       }}
       toastOptions={{
         classNames: {
-          toast:
-            "!w-auto !min-w-[240px] !max-w-[min(92vw,560px)] !px-4 !py-3 !shadow-lg",
+          toast: "!w-auto !min-w-[240px] !max-w-[min(92vw,560px)] !px-4 !py-3 !shadow-lg",
           title: "!whitespace-normal !break-words",
           description: "!whitespace-normal !break-words",
         },

@@ -35,6 +35,7 @@ import {
   useReportStaffPerformance,
   useReportStockHealth,
 } from "@/db/hooks";
+import { tooltipMoney } from "@/components/charts/format";
 import { formatMoney } from "@/lib/money";
 import { cn } from "@/lib/utils";
 
@@ -81,6 +82,7 @@ export function StaffPerformanceSection({
   scopeLabel: string;
   onPrint: (payload: ReportPrintPayload) => void;
 }) {
+  "use no memo";
   const { t } = useTranslation("reports");
   const query = useReportStaffPerformance(period, deviceId);
   const rows = query.data ?? EMPTY_STAFF;
@@ -128,7 +130,9 @@ export function StaffPerformanceSection({
         ),
         accessorFn: (r) => r.discounts,
         cell: ({ row }) => (
-          <span className="block text-right font-mono tabular-nums">{formatMoney(row.original.discounts)}</span>
+          <span className="block text-right font-mono tabular-nums">
+            {formatMoney(row.original.discounts)}
+          </span>
         ),
       },
       {
@@ -150,7 +154,9 @@ export function StaffPerformanceSection({
         ),
         accessorFn: (r) => r.avg_basket,
         cell: ({ row }) => (
-          <span className="block text-right font-mono tabular-nums">{formatMoney(row.original.avg_basket)}</span>
+          <span className="block text-right font-mono tabular-nums">
+            {formatMoney(row.original.avg_basket)}
+          </span>
         ),
       },
       {
@@ -167,6 +173,7 @@ export function StaffPerformanceSection({
     [t],
   );
 
+  // eslint-disable-next-line react-hooks/incompatible-library -- TanStack Table v8 is not React-Compiler-safe; opted out above
   const table = useReactTable({
     data: rows,
     columns,
@@ -184,9 +191,7 @@ export function StaffPerformanceSection({
       <Card className="gap-0 overflow-hidden py-0 shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 p-4">
           <h2 className="text-lg font-semibold">{t("staffReport.title")}</h2>
-          <PrintReceiptBtn
-            onClick={() => onPrint({ section: "staff", periodLabel, scopeLabel, rows })}
-          />
+          <PrintReceiptBtn onClick={() => onPrint({ section: "staff", periodLabel, scopeLabel, rows })} />
         </div>
         <div className="overflow-x-auto">
           <Table aria-label={t("staffReport.title")}>
@@ -241,6 +246,7 @@ export function ReturnsSection({
   scopeLabel: string;
   onPrint: (payload: ReportPrintPayload) => void;
 }) {
+  "use no memo";
   const { t } = useTranslation("reports");
   const query = useReportReturns(period, deviceId);
   const report = query.data;
@@ -261,7 +267,9 @@ export function ReturnsSection({
           <DataTableColumnHeader column={column} title={t("returnsReport.qty")} className="justify-end" />
         ),
         accessorFn: (r) => r.qty,
-        cell: ({ row }) => <span className="block text-right font-mono tabular-nums">{row.original.qty}</span>,
+        cell: ({ row }) => (
+          <span className="block text-right font-mono tabular-nums">{row.original.qty}</span>
+        ),
       },
       {
         id: "credit",
@@ -279,6 +287,7 @@ export function ReturnsSection({
     [t],
   );
 
+  // eslint-disable-next-line react-hooks/incompatible-library -- TanStack Table v8 is not React-Compiler-safe; opted out above
   const table = useReactTable({
     data: rows,
     columns,
@@ -384,8 +393,10 @@ export function HourlySalesSection({
     [rows],
   );
   const peak = useMemo(() => {
-    if (rows.length === 0) return null;
-    return rows.reduce((best, r) => (r.net_sales > best.net_sales ? r : best), rows[0]!);
+    return rows.reduce<(typeof rows)[number] | null>(
+      (best, r) => (best === null || r.net_sales > best.net_sales ? r : best),
+      null,
+    );
   }, [rows]);
 
   return (
@@ -400,9 +411,7 @@ export function HourlySalesSection({
               </Badge>
             )}
           </div>
-          <PrintReceiptBtn
-            onClick={() => onPrint({ section: "hourly", periodLabel, scopeLabel, rows })}
-          />
+          <PrintReceiptBtn onClick={() => onPrint({ section: "hourly", periodLabel, scopeLabel, rows })} />
         </div>
         {rows.length === 0 ? (
           <p className="p-5 text-sm text-muted-foreground">{t("empty")}</p>
@@ -415,14 +424,13 @@ export function HourlySalesSection({
               <BarChart data={chartData}>
                 <CartesianGrid vertical={false} />
                 <XAxis dataKey="label" tickLine={false} axisLine={false} minTickGap={12} />
-                <YAxis tickFormatter={(v: number) => `${Math.round(v / 100)}`} width={64} tickLine={false} axisLine={false} />
-                <ChartTooltip
-                  content={
-                    <ChartTooltipContent
-                      formatter={(v) => formatMoney(Number(v))}
-                    />
-                  }
+                <YAxis
+                  tickFormatter={(v: number) => `${Math.round(v / 100)}`}
+                  width={64}
+                  tickLine={false}
+                  axisLine={false}
                 />
+                <ChartTooltip content={<ChartTooltipContent formatter={(v) => tooltipMoney(v)} />} />
                 <Bar dataKey="net_sales" fill="var(--color-net_sales)" radius={4} />
               </BarChart>
             </ChartContainer>
@@ -442,6 +450,7 @@ export function StockHealthSection({
   scopeLabel: string;
   onPrint: (payload: ReportPrintPayload) => void;
 }) {
+  "use no memo";
   const { t } = useTranslation("reports");
   const query = useReportStockHealth(30);
   const report = query.data;
@@ -507,6 +516,7 @@ export function StockHealthSection({
     [t],
   );
 
+  // eslint-disable-next-line react-hooks/incompatible-library -- TanStack Table v8 is not React-Compiler-safe; opted out above
   const table = useReactTable({
     data: rows,
     columns,
@@ -618,6 +628,7 @@ export function CashVarianceSection({
   scopeLabel: string;
   onPrint: (payload: ReportPrintPayload) => void;
 }) {
+  "use no memo";
   const { t } = useTranslation("reports");
   const query = useReportCashVariance(period, deviceId);
   const report = query.data;
@@ -695,6 +706,7 @@ export function CashVarianceSection({
     [t],
   );
 
+  // eslint-disable-next-line react-hooks/incompatible-library -- TanStack Table v8 is not React-Compiler-safe; opted out above
   const table = useReactTable({
     data: rows,
     columns,

@@ -166,10 +166,7 @@ pub async fn report_hourly_sales(
 
 #[tauri::command]
 #[specta::specta]
-pub async fn report_stock_health(
-    state: State<'_, AppState>,
-    dead_days: Option<u32>,
-) -> AppResult<StockHealthReport> {
+pub async fn report_stock_health(state: State<'_, AppState>, dead_days: Option<u32>) -> AppResult<StockHealthReport> {
     let costs = viewer(&state)?;
     let identity = state.identity()?.ok_or(AppError::NotInitialized)?;
     let today = identity.calendar.business_date(state.clock.now()).format("%Y-%m-%d").to_string();

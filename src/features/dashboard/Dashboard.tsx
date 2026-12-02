@@ -52,10 +52,7 @@ function KpiCard({
       </span>
       {change !== null && (
         <span
-          className={cn(
-            "text-xs font-medium",
-            change < 0 ? "text-destructive" : "text-success-foreground",
-          )}
+          className={cn("text-xs font-medium", change < 0 ? "text-destructive" : "text-success-foreground")}
         >
           {change > 0 ? "+" : ""}
           {percentBp(change)} {t("dashboard.vsYesterday")}

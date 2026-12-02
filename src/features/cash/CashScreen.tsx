@@ -1,4 +1,14 @@
-import { AlertTriangle, Banknote, Calculator, CheckCircle2, Coins, DoorOpen, LockKeyhole, Minus, Plus } from "lucide-react";
+import {
+  AlertTriangle,
+  Banknote,
+  Calculator,
+  CheckCircle2,
+  Coins,
+  DoorOpen,
+  LockKeyhole,
+  Minus,
+  Plus,
+} from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -362,7 +372,11 @@ function CloseForm({
           className="gap-1.5"
           onClick={() => setByTotal((v) => !v)}
         >
-          {byTotal ? <Coins className="h-4 w-4" aria-hidden /> : <Calculator className="h-4 w-4" aria-hidden />}
+          {byTotal ? (
+            <Coins className="h-4 w-4" aria-hidden />
+          ) : (
+            <Calculator className="h-4 w-4" aria-hidden />
+          )}
           {byTotal ? t("close.enterNotes") : t("close.enterTotal")}
         </Button>
       </div>
@@ -584,23 +598,26 @@ function SessionPanel({ session, onClosed }: { session: CashSession; onClosed: (
         )}
         {mode?.kind === "noSale" && <NoSaleForm onDone={done} onApproval={setPending} />}
 
-        <section aria-labelledby="movements-title" className="flex flex-col gap-3 rounded-xl border border-border bg-card/50 p-5">
-        <div className="flex items-center justify-between gap-2">
-          <h3 id="movements-title" className="text-lg font-semibold">
-            {t("movements.title")}
-          </h3>
-          {live && live.drawer.length > 0 && (
-            <span className="rounded-full bg-muted px-2.5 py-0.5 font-mono text-xs font-medium text-muted-foreground">
-              {live.drawer.length}
-            </span>
+        <section
+          aria-labelledby="movements-title"
+          className="flex flex-col gap-3 rounded-xl border border-border bg-card/50 p-5"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <h3 id="movements-title" className="text-lg font-semibold">
+              {t("movements.title")}
+            </h3>
+            {live && live.drawer.length > 0 && (
+              <span className="rounded-full bg-muted px-2.5 py-0.5 font-mono text-xs font-medium text-muted-foreground">
+                {live.drawer.length}
+              </span>
+            )}
+          </div>
+          {live && live.drawer.length > 0 ? (
+            <MovementList items={live.drawer} />
+          ) : (
+            <p className="text-sm text-muted-foreground">{t("movements.empty")}</p>
           )}
-        </div>
-        {live && live.drawer.length > 0 ? (
-          <MovementList items={live.drawer} />
-        ) : (
-          <p className="text-sm text-muted-foreground">{t("movements.empty")}</p>
-        )}
-      </section>
+        </section>
       </div>
 
       {pending && (

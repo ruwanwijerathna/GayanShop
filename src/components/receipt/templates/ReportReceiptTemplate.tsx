@@ -81,7 +81,11 @@ export function ReportReceiptTemplate({ data, logo, logoDataUrl, storeName }: Re
             <div className="mt-1 flex flex-col gap-0.5 border-t border-dashed border-black/80 pt-1">
               <p className="font-bold">PAYMENTS</p>
               {data.current.payments.map((p) => (
-                <Line key={p.method} label={`${p.method.toUpperCase()} (${p.count})`} value={formatMoney(p.amount)} />
+                <Line
+                  key={p.method}
+                  label={`${p.method.toUpperCase()} (${p.count})`}
+                  value={formatMoney(p.amount)}
+                />
               ))}
             </div>
           )}
@@ -135,7 +139,11 @@ export function ReportReceiptTemplate({ data, logo, logoDataUrl, storeName }: Re
             <p className="text-center">No sales in this period.</p>
           ) : (
             data.rows.map((r) => (
-              <Line key={r.hour} label={`${fmtHour(r.hour)} (${r.sales_count})`} value={formatMoney(r.net_sales)} />
+              <Line
+                key={r.hour}
+                label={`${fmtHour(r.hour)} (${r.sales_count})`}
+                value={formatMoney(r.net_sales)}
+              />
             ))
           )}
         </div>
@@ -163,7 +171,10 @@ export function ReportReceiptTemplate({ data, logo, logoDataUrl, storeName }: Re
       {data.section === "cash_variance" && (
         <div className="flex flex-col gap-1 text-xs">
           <Line label="Closed shifts" value={String(data.report.session_count)} />
-          <Line label="Short / Over shifts" value={`${data.report.short_count} / ${data.report.over_count}`} />
+          <Line
+            label="Short / Over shifts"
+            value={`${data.report.short_count} / ${data.report.over_count}`}
+          />
           <Line label="Total variance" value={formatMoney(data.report.total_variance)} bold />
           <Line label="Total pay in" value={formatMoney(data.report.total_pay_in)} />
           <Line label="Total pay out" value={formatMoney(data.report.total_pay_out)} />

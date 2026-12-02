@@ -40,13 +40,36 @@ export function NoSessionIllustration({ className }: { className?: string }) {
       <ellipse cx="140" cy="158" rx="74" ry="8" fill="var(--foreground)" fillOpacity="0.12" />
 
       {/* POS Monitor stand */}
-      <path d="M128 118 L152 118 L158 134 L122 134 Z" fill="var(--muted)" stroke="var(--border)" strokeWidth="1.5" />
+      <path
+        d="M128 118 L152 118 L158 134 L122 134 Z"
+        fill="var(--muted)"
+        stroke="var(--border)"
+        strokeWidth="1.5"
+      />
 
       {/* POS Screen outer frame */}
-      <rect x="86" y="42" width="108" height="78" rx="10" fill="var(--card)" stroke="var(--border)" strokeWidth="1.75" />
+      <rect
+        x="86"
+        y="42"
+        width="108"
+        height="78"
+        rx="10"
+        fill="var(--card)"
+        stroke="var(--border)"
+        strokeWidth="1.75"
+      />
 
       {/* POS Screen inner display */}
-      <rect x="94" y="50" width="92" height="62" rx="6" fill="var(--background)" stroke="var(--border)" strokeWidth="1" />
+      <rect
+        x="94"
+        y="50"
+        width="92"
+        height="62"
+        rx="6"
+        fill="var(--background)"
+        stroke="var(--border)"
+        strokeWidth="1"
+      />
 
       {/* Screen header bar */}
       <rect x="100" y="56" width="44" height="5" rx="2.5" fill="var(--muted-foreground)" fillOpacity="0.35" />
@@ -72,7 +95,16 @@ export function NoSessionIllustration({ className }: { className?: string }) {
       </rect>
 
       {/* Cash drawer base */}
-      <rect x="68" y="134" width="144" height="22" rx="6" fill="var(--card)" stroke="var(--border)" strokeWidth="1.75" />
+      <rect
+        x="68"
+        y="134"
+        width="144"
+        height="22"
+        rx="6"
+        fill="var(--card)"
+        stroke="var(--border)"
+        strokeWidth="1.75"
+      />
       {/* Drawer front slot & handle */}
       <line x1="78" y1="141" x2="202" y2="141" stroke="var(--border)" strokeWidth="1" />
       <rect x="124" y="145" width="32" height="5" rx="2.5" fill="var(--muted-foreground)" fillOpacity="0.5" />
@@ -90,7 +122,17 @@ export function NoSessionIllustration({ className }: { className?: string }) {
           dur="3.2s"
           repeatCount="indefinite"
         />
-        <rect x="196" y="34" width="46" height="46" rx="14" fill="var(--card)" stroke="var(--primary)" strokeOpacity="0.55" strokeWidth="1.5" />
+        <rect
+          x="196"
+          y="34"
+          width="46"
+          height="46"
+          rx="14"
+          fill="var(--card)"
+          stroke="var(--primary)"
+          strokeOpacity="0.55"
+          strokeWidth="1.5"
+        />
         <circle cx="219" cy="57" r="13" fill="var(--primary)" fillOpacity="0.16" />
         {/* Wallet / Coin mark */}
         <path
@@ -111,11 +153,44 @@ export function NoSessionIllustration({ className }: { className?: string }) {
           begin="0.6s"
           repeatCount="indefinite"
         />
-        <rect x="38" y="64" width="38" height="44" rx="10" fill="var(--card)" stroke="var(--border)" strokeWidth="1.5" />
+        <rect
+          x="38"
+          y="64"
+          width="38"
+          height="44"
+          rx="10"
+          fill="var(--card)"
+          stroke="var(--border)"
+          strokeWidth="1.5"
+        />
         <rect x="46" y="74" width="22" height="3.5" rx="1.75" fill="var(--primary)" fillOpacity="0.7" />
-        <rect x="46" y="82" width="16" height="3" rx="1.5" fill="var(--muted-foreground)" fillOpacity="0.45" />
-        <rect x="46" y="89" width="20" height="3" rx="1.5" fill="var(--muted-foreground)" fillOpacity="0.45" />
-        <rect x="46" y="96" width="12" height="3" rx="1.5" fill="var(--muted-foreground)" fillOpacity="0.35" />
+        <rect
+          x="46"
+          y="82"
+          width="16"
+          height="3"
+          rx="1.5"
+          fill="var(--muted-foreground)"
+          fillOpacity="0.45"
+        />
+        <rect
+          x="46"
+          y="89"
+          width="20"
+          height="3"
+          rx="1.5"
+          fill="var(--muted-foreground)"
+          fillOpacity="0.45"
+        />
+        <rect
+          x="46"
+          y="96"
+          width="12"
+          height="3"
+          rx="1.5"
+          fill="var(--muted-foreground)"
+          fillOpacity="0.35"
+        />
       </g>
 
       {/* Accent floating sparkles */}

@@ -1,5 +1,5 @@
 import { Calendar as CalendarIcon, ChevronLeft, ChevronRight } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -70,13 +70,15 @@ export function DatePickerField({
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState(value);
   const [view, setView] = useState(() => parseViewMonth(value));
-
-  useEffect(() => {
+  // A new value from the parent resets the draft and the shown month (adjusted during render, not in an effect).
+  const [synced, setSynced] = useState(value);
+  if (value !== synced) {
+    setSynced(value);
     setDraft(value);
     if (isValidIsoDate(value)) {
       setView(parseViewMonth(value));
     }
-  }, [value]);
+  }
 
   const today = localTodayIso();
 
@@ -277,13 +279,15 @@ export function MonthPickerField({
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState(value);
   const [year, setYear] = useState(() => parseViewMonth(value).year);
-
-  useEffect(() => {
+  // A new value from the parent resets the draft and the shown year (adjusted during render, not in an effect).
+  const [synced, setSynced] = useState(value);
+  if (value !== synced) {
+    setSynced(value);
     setDraft(value);
     if (ISO_MONTH.test(value)) {
       setYear(parseViewMonth(value).year);
     }
-  }, [value]);
+  }
 
   return (
     <div className={cn("relative flex items-center", className)}>
