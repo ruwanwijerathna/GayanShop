@@ -242,6 +242,7 @@
     "tooLow": "The replacement must be worth at least {{credit}}. Add more items.",
     "needReplacement": "Scan the replacement items.",
     "finishFirst": "Finish or cancel the exchange first.",
-    "done": "Exchange complete ✓"
+    "done": "Exchange complete ✓",
+    "clearReceipt": "Clear receipt"
   }
 }

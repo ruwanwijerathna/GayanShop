@@ -43,7 +43,10 @@
     "logRow": "{{direction}} · {{result}} · යැවූ {{sent}}, ලැබුණු {{received}}, ප්‍රතික්ෂේපිත {{rejected}}",
     "push": "යැවීම",
     "pull": "ලැබීම",
-    "noLog": "තවම Sync ක්‍රියාකාරකම් නැත."
+    "noLog": "තවම Sync ක්‍රියාකාරකම් නැත.",
+    "lastSync": "අවසන් Sync",
+    "queue": "යැවීමට ඇති",
+    "refused": "ප්‍රතික්ෂේප කළ"
   },
   "join": {
     "choose": "මෙම කවුන්ටරය සකසන්නේ කෙසේද?",

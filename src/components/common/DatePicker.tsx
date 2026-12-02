@@ -1,5 +1,6 @@
 import { Calendar as CalendarIcon, ChevronLeft, ChevronRight } from "lucide-react";
 import { useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -67,6 +68,7 @@ export function DatePickerField({
   className,
   "aria-label": ariaLabel,
 }: DatePickerFieldProps) {
+  const { t } = useTranslation("common");
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState(value);
   const [view, setView] = useState(() => parseViewMonth(value));
@@ -166,7 +168,7 @@ export function DatePickerField({
               variant="ghost"
               size="icon"
               className="size-8"
-              aria-label="Previous month"
+              aria-label={t("datePicker.prevMonth")}
               onClick={() => shiftMonth(-1)}
             >
               <ChevronLeft className="size-4" aria-hidden />
@@ -177,7 +179,7 @@ export function DatePickerField({
               variant="ghost"
               size="icon"
               className="size-8"
-              aria-label="Next month"
+              aria-label={t("datePicker.nextMonth")}
               onClick={() => shiftMonth(1)}
             >
               <ChevronRight className="size-4" aria-hidden />
@@ -276,6 +278,7 @@ export function MonthPickerField({
   className,
   "aria-label": ariaLabel,
 }: MonthPickerFieldProps) {
+  const { t } = useTranslation("common");
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState(value);
   const [year, setYear] = useState(() => parseViewMonth(value).year);
@@ -332,7 +335,7 @@ export function MonthPickerField({
               variant="ghost"
               size="icon"
               className="size-8"
-              aria-label="Previous year"
+              aria-label={t("datePicker.prevYear")}
               onClick={() => setYear((y) => y - 1)}
             >
               <ChevronLeft className="size-4" aria-hidden />
@@ -343,7 +346,7 @@ export function MonthPickerField({
               variant="ghost"
               size="icon"
               className="size-8"
-              aria-label="Next year"
+              aria-label={t("datePicker.nextYear")}
               onClick={() => setYear((y) => y + 1)}
             >
               <ChevronRight className="size-4" aria-hidden />

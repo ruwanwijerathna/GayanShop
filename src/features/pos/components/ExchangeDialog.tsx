@@ -221,7 +221,7 @@ export function ExchangeDialog({ draft, initialReceipt = null, onConfirm, onClos
                     setSuggesting(false);
                     receiptRef.current?.focus();
                   }}
-                  aria-label="Clear"
+                  aria-label={t("exchange.clearReceipt")}
                 >
                   <X className="size-4" />
                 </button>

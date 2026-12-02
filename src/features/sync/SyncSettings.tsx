@@ -268,7 +268,7 @@ export function SyncSettings() {
             <dd className="font-semibold">{t(`pill.${s.state}`, { count: s.pending })}</dd>
           </div>
           <div className="flex flex-col gap-0.5">
-            <dt className="text-xs font-medium text-muted-foreground">Last sync</dt>
+            <dt className="text-xs font-medium text-muted-foreground">{t("settings.lastSync")}</dt>
             <dd>
               {s.last_success_at
                 ? t("settings.lastSuccess", { when: when(s.last_success_at, lang) })
@@ -276,11 +276,11 @@ export function SyncSettings() {
             </dd>
           </div>
           <div className="flex flex-col gap-0.5">
-            <dt className="text-xs font-medium text-muted-foreground">Queue</dt>
+            <dt className="text-xs font-medium text-muted-foreground">{t("settings.queue")}</dt>
             <dd>{t("settings.pending", { count: s.pending })}</dd>
           </div>
           <div className="flex flex-col gap-0.5">
-            <dt className="text-xs font-medium text-muted-foreground">Refused</dt>
+            <dt className="text-xs font-medium text-muted-foreground">{t("settings.refused")}</dt>
             <dd>{t("settings.dead", { count: s.dead })}</dd>
           </div>
           {s.last_error && (

@@ -141,5 +141,6 @@
     "year": "මෙම වසර",
     "orders_one": "විකුණුම් {{count}}",
     "orders_other": "විකුණුම් {{count}}"
-  }
+  },
+  "clearSearch": "සෙවීම ඉවත් කරන්න"
 }

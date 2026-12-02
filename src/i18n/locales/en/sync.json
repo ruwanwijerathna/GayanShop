@@ -43,7 +43,10 @@
     "logRow": "{{direction}} · {{result}} · sent {{sent}}, received {{received}}, refused {{rejected}}",
     "push": "Send",
     "pull": "Receive",
-    "noLog": "No sync activity yet."
+    "noLog": "No sync activity yet.",
+    "lastSync": "Last sync",
+    "queue": "Queue",
+    "refused": "Refused"
   },
   "join": {
     "choose": "How is this counter being set up?",

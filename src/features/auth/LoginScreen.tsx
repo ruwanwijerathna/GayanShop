@@ -114,7 +114,7 @@ export function LoginScreen({
         <div className="my-auto flex flex-1 items-center justify-center py-8">
           <div className="w-full max-w-sm">
             <div className="mb-8 space-y-2">
-              <h2 className="text-3xl font-semibold tracking-tight">Welcome back</h2>
+              <h2 className="text-3xl font-semibold tracking-tight">{t("login.welcome")}</h2>
               <p className="text-sm text-muted-foreground">{t("login.subtitle")}</p>
             </div>
 
@@ -144,7 +144,7 @@ export function LoginScreen({
                     type="button"
                     onClick={() => setInfoMessage(null)}
                     className="ml-2 font-semibold hover:underline"
-                    aria-label="Dismiss info"
+                    aria-label={t("login.dismiss")}
                   >
                     ×
                   </button>
@@ -310,17 +310,16 @@ export function LoginScreen({
         <div className="relative space-y-8">
           <blockquote className="space-y-4">
             <p className="text-2xl font-medium leading-snug text-white">
-              &ldquo;{displayName} — fast counter checkout, live stock tracking, and offline-first
-              reliability.&rdquo;
+              &ldquo;{t("login.quote", { name: displayName })}&rdquo;
             </p>
-            <footer className="text-sm text-zinc-400">Retail Point of Sale & Inventory</footer>
+            <footer className="text-sm text-zinc-400">{t("login.tagline")}</footer>
           </blockquote>
 
           <ul className="grid gap-4 text-sm text-zinc-300">
             {[
-              { icon: BarChart3, text: "Real-time stock tracking and sales reporting" },
-              { icon: ShieldCheck, text: "Role-based counter security and staff PINs" },
-              { icon: Zap, text: "Offline-first counter speed with reliable local ledger" },
+              { icon: BarChart3, text: t("login.features.stock") },
+              { icon: ShieldCheck, text: t("login.features.security") },
+              { icon: Zap, text: t("login.features.offline") },
             ].map(({ icon: Icon, text }) => (
               <li key={text} className="flex items-center gap-3">
                 <span className="flex size-8 items-center justify-center rounded-lg bg-white/10 ring-1 ring-white/10">

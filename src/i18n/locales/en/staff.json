@@ -141,5 +141,6 @@
     "year": "This year",
     "orders_one": "{{count}} sale",
     "orders_other": "{{count}} sales"
-  }
+  },
+  "clearSearch": "Clear search"
 }
