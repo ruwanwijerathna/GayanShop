@@ -38,7 +38,6 @@ argon2 = "0.5"
 rand_core = { version = "0.6", features = ["getrandom"] }  # OsRng for PIN salts
 sha2 = "0.10"
 hex = "0.4"
-bitflags = "2"
 unicode-normalization = "0.1"
 
 # Typed IPC bindings. tauri-specta ships release candidates that require exact

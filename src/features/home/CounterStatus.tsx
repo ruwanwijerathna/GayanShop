@@ -13,6 +13,7 @@ export function CounterStatus() {
     report.quick_check === "ok" &&
     report.pending_orders === 0 &&
     report.unreversed_voids === 0 &&
+    report.over_returned === 0 &&
     !report.stale_sync_flag;
 
   return (
@@ -51,7 +52,9 @@ export function CounterStatus() {
               <Database className="size-3.5" aria-hidden />
               {t("status.schema")}
             </dt>
-            <dd className="font-mono text-lg font-semibold tabular-nums">{info.data?.schema_version ?? "…"}</dd>
+            <dd className="font-mono text-lg font-semibold tabular-nums">
+              {info.data?.schema_version ?? "…"}
+            </dd>
           </div>
 
           <div className="flex flex-col gap-1 rounded-lg border border-border/60 bg-background/50 p-3.5">
@@ -65,7 +68,9 @@ export function CounterStatus() {
           <div className="flex flex-col gap-1 rounded-lg border border-border/60 bg-background/50 p-3.5">
             <dt className="text-xs font-medium text-muted-foreground">{t("status.pendingOrders")}</dt>
             <dd className="font-mono text-lg font-semibold tabular-nums">
-              {report ? `${report.pending_orders} / ${report.unreversed_voids}` : "…"}
+              {report
+                ? `${report.pending_orders} / ${report.unreversed_voids} / ${report.over_returned}`
+                : "…"}
             </dd>
           </div>
         </dl>

@@ -8,7 +8,6 @@
     "offline": "සම්බන්ධතාවයක් නැත · පෝලිමේ {{count}}",
     "unauthorized": "පුරනය අවශ්‍යයි",
     "error": "Sync ගැටලුවක්",
-    "label": "Cloud Syncය: {{state}}. සැකසීම් → Syncය විවෘත කරන්න.",
     "restore_pending": "Restore එකක් අවසන් කරමින්"
   },
   "settings": {

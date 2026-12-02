@@ -8,7 +8,7 @@ mod common;
 use std::fs::File;
 use std::io::Read;
 
-use common::{open, till};
+use common::{exec, open, scalar_i64, till};
 use gayanshop_lib::support;
 use tempfile::tempdir;
 use zip::ZipArchive;
@@ -21,6 +21,7 @@ async fn integrity_check_reports_healthy_on_clean_till() {
     assert_eq!(report.quick_check, "ok");
     assert_eq!(report.pending_orders, 0);
     assert_eq!(report.unreversed_voids, 0);
+    assert_eq!(report.over_returned, 0);
     assert!(!report.stale_sync_flag);
     assert!(report.healthy());
 }
@@ -71,6 +72,23 @@ async fn build_support_bundle_assembles_diagnostics() {
     assert!(bundle.audit_chain.all_valid);
     assert_eq!(bundle.logs.len(), 1);
     assert_eq!(bundle.logs[0].snippet, "startup ok\n");
+}
+
+#[tokio::test]
+async fn the_bundle_counts_outbox_ops_still_to_send_apart_from_dead_ones() {
+    let t = till().await;
+    let log_dir = tempdir().unwrap();
+    // First run left the seed rows in the outbox; mark one dead, as a server refusal would.
+    let queued = scalar_i64(t.pool(), "SELECT COUNT(*) FROM sync_outbox").await;
+    assert!(queued >= 2, "the first-run seeds are queued for sync");
+    exec(t.pool(), "UPDATE sync_outbox SET status = 'dead' WHERE seq = (SELECT MIN(seq) FROM sync_outbox)").await;
+
+    let bundle = support::build_support_bundle(t.pool(), log_dir.path(), "0.1.0", None).await.unwrap();
+    assert_eq!(bundle.sync.dead_ops_count, 1);
+    assert_eq!(bundle.sync.pending_outbox_count, queued - 1);
+    let tables: Vec<&str> = bundle.table_counts.iter().map(|c| c.table_name.as_str()).collect();
+    assert!(tables.contains(&"sync_logs"));
+    assert!(!tables.contains(&"sync_inbox"), "no such table");
 }
 
 #[tokio::test]

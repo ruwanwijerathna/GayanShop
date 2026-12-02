@@ -1,4 +1,6 @@
 fn main() {
+    // `sqlx::migrate!` embeds the migrations at compile time: rebuild when one is added or changed.
+    println!("cargo:rerun-if-changed=migrations");
     let mut attributes = tauri_build::Attributes::new();
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows") {
         // Embed the Common-Controls v6 manifest for every target (app + `cargo test` binaries); without it,

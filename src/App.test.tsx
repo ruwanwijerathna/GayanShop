@@ -11,7 +11,13 @@ vi.mock("@/db/bindings", () => ({
     listLoginStaff: vi.fn(() => ok([])),
     appInfo: vi.fn(() => ok({ app_version: "0.1.0", schema_version: 1, data_dir: "C:\\data" })),
     integrityCheck: vi.fn(() =>
-      ok({ quick_check: "ok", pending_orders: 0, unreversed_voids: 0, stale_sync_flag: false }),
+      ok({
+        quick_check: "ok",
+        pending_orders: 0,
+        unreversed_voids: 0,
+        over_returned: 0,
+        stale_sync_flag: false,
+      }),
     ),
     auditPage: vi.fn(() => ok({ rows: [], next_cursor: null })),
     setUiLanguage: vi.fn(() => ok(null)),

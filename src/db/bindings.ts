@@ -1616,6 +1616,8 @@ export type IntegrityReport = {
 	pending_orders: number,
 	/**  Voided order lines whose sale slices are not fully reversed. */
 	unreversed_voids: number,
+	/**  Sold lines returned (exchanged) more often than they were sold (should be impossible; a bug). */
+	over_returned: number,
 	/**  `sync_ctx.applying` left at 1 outside a pull transaction. */
 	stale_sync_flag: boolean,
 };

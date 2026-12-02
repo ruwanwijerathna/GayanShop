@@ -8,7 +8,6 @@
     "offline": "Offline · {{count}} queued",
     "unauthorized": "Sign-in needed",
     "error": "Sync problem",
-    "label": "Cloud sync: {{state}}. Open Settings → Sync.",
     "restore_pending": "Finishing a restore"
   },
   "settings": {

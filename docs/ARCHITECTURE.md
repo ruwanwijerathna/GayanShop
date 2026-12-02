@@ -119,7 +119,7 @@ DB file location: `%APPDATA%\com.gayanshop.pos\pos.db` (Tauri `app_data_dir()`).
 ```
 
 - **The worker** (`sync::worker`, Block 3.4) runs one round per wake-up: the health probe, then push batches until nothing is ready, then pull pages until caught up. It never holds the writer lock across a network call. Its states, for the pill: unregistered, bootstrap pending, syncing, synced, pending N (queued or dead ops), offline, unauthorized (re-register the counter), error. In-flight ops left by a crash go back to the queue at start.
-- **Connectivity detection:** don't trust `navigator.onLine`. The worker sends a health RPC every 15 s when idle, and runs immediately after any local write. Failures back off exponentially (5 s → 5 min max, with jitter). A `sync://status` event drives the UI's status pill (🟢 synced / 🟡 pending N / 🔴 offline).
+- **Connectivity detection:** don't trust `navigator.onLine`. The worker sends a health RPC every 15 s when idle, and runs immediately after any local write. Failures back off exponentially (5 s → 5 min max, with jitter). A `sync://status` event drives the sync status shown in Settings → Sync (🟢 synced / 🟡 pending N / 🔴 offline); the top-bar pill went with the top bar.
 - **The business write, audit row and outbox entry go in one transaction.** It's impossible to record a sale, or an override, without it being audited and queued for sync.
 - **Never ship the Supabase `service_role` key in the binary.** Each terminal has its own device identity: a Supabase Auth user with `app_metadata.store_id` / `device_id`. Its refresh token is kept in the Windows Credential Manager (`keyring` crate). All tables are protected by RLS on `store_id`.
 - **Staff identities are not Supabase users.** Staff log in to a *terminal* with a PIN, verified locally (§3.5). The device identity is what authenticates to the cloud. The `staff_id` on each row records who did it.
@@ -173,7 +173,7 @@ Charts use the official shadcn `chart` component (`ChartContainer`, `ChartToolti
 - Charts only receive pre-aggregated rows from Rust, never raw orders.
 - **Block 2.8 implementation notes:**
   - **Library.** `components/ui/chart.tsx` is the shadcn chart component for Recharts **3.8.0**, pinned exactly. Its registry `cn` import is repointed to `@/lib/utils`.
-  - **Charts.** `components/charts/` holds `SalesTrendArea`, `RevenueExpenseBar`, `PaymentDonut`, `TopCustomersBar` and `BatchSellThroughBar`.
+  - **Charts.** `components/charts/` holds `SalesTrendArea`, `RevenueExpenseBar`, `PaymentDonut`, `TopCustomersBar` and `StaffDailySalesBar`. (`BatchSellThroughBar` was removed with the Batches screen.)
   - **Accessibility.** Each chart renders inside a `ChartFigure`: a titled `<figure>` plus a visually hidden table of the same numbers, in the UI language. Screen readers and the tests read that table.
   - **Theming.** Colours are only the theme's `--chart-1…5` tokens, so light and dark need no extra work.
   - **Trend data.** `report_trend` returns a densified series for bounded periods (every day, week or month, empty ones as zeros) and, on request, the previous period. The previous-period overlay therefore lines up point for point.
@@ -398,7 +398,6 @@ GayanShop/
 │   │   ├── router.tsx               ← route guards read the session mirror (UX only)
 │   │   ├── providers.tsx            ← QueryClient, I18nextProvider, Theme, Toaster, ScannerProvider, SessionProvider
 │   │   └── layouts/
-│   │       ├── PosLayout.tsx        ← full-screen till (1024×768 baseline, 48 px targets)
 │   │       └── BackOfficeLayout.tsx ← sidebar: Products, Batches, Quick Sales, Customers, Reports, Staff, Audit, Settings
 │   ├── components/
 │   │   ├── ui/                      ← shadcn generated components (incl. chart.tsx)
@@ -408,7 +407,6 @@ GayanShop/
 │   │   ├── auth/
 │   │   │   ├── Can.tsx              ← <Can perm="VOID_ORDER">…</Can> (hides only)
 │   │   │   └── ApprovalDialog.tsx   ← supervisor PIN prompt → approval token
-│   │   └── sync/SyncStatusPill.tsx
 │   ├── features/                    ← vertical slices
 │   │   ├── pos/
 │   │   │   ├── components/          ← Cart, CartLine, ProductSearch, QuickSaleBar, PaymentDialog,
@@ -1596,7 +1594,8 @@ CREATE TABLE products (
 -- v4.3 (migration 0003): NOT unique. Variants may share a manufacturer barcode; the till asks which one (§7.1).
 CREATE INDEX idx_products_barcode ON products(store_id, barcode)
   WHERE barcode IS NOT NULL AND deleted_at IS NULL AND is_active = 1;
-CREATE UNIQUE INDEX ux_products_sku ON products(store_id, sku)
+-- Migration 0006: SKUs are NOT unique either (products grouped by attributes may share one).
+CREATE INDEX ix_products_sku ON products(store_id, sku)
   WHERE sku IS NOT NULL AND deleted_at IS NULL;
 
 -- Type-ahead search. Standalone FTS tables keyed by id (NOT external-content on rowid: TEXT PK ⇒
@@ -2325,6 +2324,8 @@ CREATE INDEX ix_sync_logs_started ON sync_logs(started_at);
 
 **Migrations after `0001_init.sql`** (append-only; doc and `rebuild_derived` updated with each):
 - `0002_report_indexes.sql` (Block 2.10): `CREATE INDEX ix_mov_writeoffs ON stock_movements(business_date) WHERE reason IN ('damage','count_correction','adjustment')`. Stock write-offs for the P&L read only write-off movements (§5.3, §13.4). No derived logic changed.
+- `0007_category_indexes.sql` (schema v4.6, 2026-12-02 audit): `ix_products_category ON products(category_id) WHERE deleted_at IS NULL` and `ix_expenses_category ON expenses(category_id) WHERE deleted_at IS NULL`. The Categories and expense-category lists count each category's rows with a correlated subquery, which scanned the whole products (or expenses) table once per category. Local only: no table or column changed, so the cloud mirror and sync are unaffected. No derived logic changed.
+- **Audit 2026-12-02: no column or table is dropped.** Every table and column is still read or written by the Rust code. The rarely-read order columns (`line_count`, `paid_total`, `rounding`, `returned_tax`, `returned_cost`, `late_approved_by`) are checked by the seal and state-machine triggers, written at checkout and carried by sync. SQLite refuses `DROP COLUMN` on a column a trigger or view names, and the Supabase mirror (§4.4) and counters still on older builds push and pull every synced column, so removing one would break sync. The unindexed staff foreign keys (`approved_by`, `voided_by`, `opened_by` …) are never filtered on, so an index would only slow writes.
 
 ### 4.4 Cloud (Postgres) deltas
 
@@ -2551,7 +2552,7 @@ The format (v4.8, decision #31) is `{device_code}-{YYMMDD}{seq:03}`, e.g. `T01-2
   - IME composition events (`isComposing`) are ignored by the scanner and passed through untouched.
 - On the till:
   - A known barcode adds the item, and repeated scans increment qty.
-  - **Shared barcodes (owner decision, 2026-11-14; schema v4.3):** several active products may carry the same manufacturer barcode (flavour, scent or size variants). One match adds at once. Several matches open a keyboard-first **Select product** dialog (`↑` `↓` move, `Enter` adds, `Esc` adds nothing, click or touch also works). The lookup returns every active match ordered by name; SKUs stay unique, and the in-store barcode generator never issues a code already in use.
+  - **Shared barcodes (owner decision, 2026-11-14; schema v4.3):** several active products may carry the same manufacturer barcode (flavour, scent or size variants). One match adds at once. Several matches open a keyboard-first **Select product** dialog (`↑` `↓` move, `Enter` adds, `Esc` adds nothing, click or touch also works). The lookup returns every active match ordered by name; SKUs may also be shared since migration 0006 (the lookup disambiguates them the same way), and the in-store barcode generator never issues a code already in use.
   - A scanned receipt QR opens that order. Reprint and void are offered only if the order's session is still open.
   - An unknown barcode plays the **error tone**, flashes the scan field red, and shows a non-blocking toast: "Not found: 2000123456781". It then opens the Quick Sale bar pre-filled with the barcode as a note, with a "Register product" shortcut for `PRODUCT_MANAGE`. There's never a modal, so the next scan still works.
 - Serial (COM) scanners are supported through the optional `hardware/scanner_serial.rs`, which emits `scanner://scan`.
@@ -2744,7 +2745,7 @@ Each phase ends with **exit criteria**. Don't start the next phase until they pa
   - The `size="pos"` 48 px variants.
   - **shadcn/ui controls throughout (2026-11-10):**
     - Dropdowns use `SelectField` (shadcn Select). Its trigger and options are 48 px, and `""` stays a usable value.
-    - Tab bars use shadcn Tabs via `PosTabsList` / `PosTabsTrigger`. Tabs are 48 px and use arrow-key roving.
+    - Tab bars use shadcn Tabs. Tabs are 48 px and use arrow-key roving.
     - Checkboxes use shadcn Checkbox (`size-6` inside a 48 px label). The touch-mode toggle uses shadcn Switch `size="pos"`.
     - Icon-only buttons are wrapped in `WithTooltip`. The tooltip repeats the button's `aria-label`.
     - Free text uses shadcn Input / Textarea.
@@ -3120,7 +3121,7 @@ Automatically "rebalancing" (moving −2 from L into the next layer) would **rew
 | Just after `COMMIT`, before the receipt prints | The sale exists. The `print_jobs` row (same transaction) lists it as unprinted on restart. The recovered cart **can't be re-sold**, because the checkout transaction deleted `__current__`. | The print job and the held-cart delete are inside the sale transaction (§7.5, §4.3). |
 | Power cut seconds after the receipt printed | **The sale survives.** | **`synchronous = FULL`** (§1.1). It was changed from `NORMAL`, which under WAL can drop the last commits on OS crash or power loss. |
 | Double-tap on **Pay**, or a UI retry after an IPC timeout | Exactly one order. The second call returns the first order. | `orders.checkout_token` is UNIQUE and generated once per cart (§4.3). |
-| Crash with the cart in an unusual state | On restart: `quick_check`, the integrity probes (`v_integrity_pending_orders`, `v_integrity_void_unreversed` must be empty), cart recovery, and unprinted-receipt recovery. | §1.1, §4.3 |
+| Crash with the cart in an unusual state | On restart: `quick_check`, the integrity probes (`v_integrity_pending_orders`, `v_integrity_void_unreversed`, `v_integrity_over_returned` must be empty), cart recovery, and unprinted-receipt recovery. | §1.1, §4.3 |
 | Disk full | `SQLITE_FULL` aborts the transaction. The sale isn't recorded, the cart is kept, and a red banner appears. A free-space check at startup warns below 500 MB. | Transactions are atomic. |
 | Migration interrupted | Each migration runs in its own transaction, and an automatic `VACUUM INTO backups/pre-migration-*.db` runs first (Block 0.3). | sqlx migrator |
 
@@ -3161,7 +3162,7 @@ Automatically "rebalancing" (moving −2 from L into the next layer) would **rew
 
 | Query | Index / structure | Target (p95) |
 |---|---|---|
-| Barcode scan → product(s) | `idx_products_barcode` (partial, non-unique), then `ux_products_sku` | < 2 ms |
+| Barcode scan → product(s) | `idx_products_barcode` (partial, non-unique), then `ix_products_sku` (non-unique since migration 0006) | < 2 ms |
 | Type-ahead `"blu* buc*"` (LIMIT 20) | `products_fts` unicode61 + `prefix='2 3'` | < 15 ms |
 | Sinhala substring search | `products_fts_si` (trigram) | < 25 ms |
 | Phone → customer | `ux_customers_phone` | < 2 ms |
@@ -3171,6 +3172,7 @@ Automatically "rebalancing" (moving −2 from L into the next layer) would **rew
 | Customer list sorted by spend | **Derived `customer_stats`** + `ix_customer_stats_spend`. A view aggregating `orders` was replaced, because it would scan orders. | < 20 ms |
 | Quick-sale review sorted by frequency | **Derived `quick_sale_stats`** + `ix_qss_frequency`. This replaced a correlated-subquery view. | < 20 ms |
 | Batch report / stock valuation | `batch_item_stock` + `ix_bis_batch` | < 30 ms |
+| Categories list with product counts | `ix_products_category` (partial, live products); expense categories use `ix_expenses_category` | < 20 ms |
 | Audit log page | `ix_audit_keyset` | < 20 ms |
 
 - **Plan assertions:** every hot query also runs `EXPLAIN QUERY PLAN` in the test and fails on `SCAN <table>` over orders, order items, movements, products or audit logs. That catches a missing index even when the data is small.

@@ -3,7 +3,6 @@ import type { ReactElement } from "react";
 import { I18nextProvider } from "react-i18next";
 import { beforeAll, describe, expect, it } from "vitest";
 import { createI18n, type UiLanguage } from "@/i18n";
-import { BatchSellThroughBar } from "./BatchSellThroughBar";
 import { axisMoney, bucketLabel, chartColor, percentBp, tokenConfig, tooltipMoney } from "./format";
 import { PaymentDonut } from "./PaymentDonut";
 import { RevenueExpenseBar } from "./RevenueExpenseBar";
@@ -145,29 +144,6 @@ describe("charts", () => {
       ["Customer", "Visits", "Spend"],
       ["Nimal", "3", "Rs 1,250.00"],
       ["077 123 4567", "1", "Rs 400.00"],
-    ]);
-  });
-
-  it("batch sell-through, Sinhala headers", () => {
-    renderIn(
-      "si",
-      <BatchSellThroughBar
-        batches={[
-          {
-            batch_id: "b1",
-            code: "B-2026-1001",
-            received: 100,
-            sold: 62,
-            written_off: 3,
-            on_hand: 35,
-            sell_through_bp: 6_200,
-          },
-        ]}
-      />,
-    );
-    expect(tableOf("කාණ්ඩ විකිණීමේ ප්‍රගතිය")).toEqual([
-      ["කාණ්ඩය", "ලැබුණු", "විකුණූ", "ලියා හැරි", "ඉතිරි", "විකිණුම් අනුපාතය"],
-      ["B-2026-1001", "100", "62", "3", "35", "62.0%"],
     ]);
   });
 

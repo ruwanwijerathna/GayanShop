@@ -62,7 +62,7 @@ async fn hot_queries_use_their_indexes() {
     let b = seed::barcode(42);
     let s = seed::sku(42);
     assert_indexed("barcode", &plan(p, &products::SQL_LOOKUP_BARCODE, &["s", &b]).await, "idx_products_barcode");
-    assert_indexed("sku", &plan(p, &products::SQL_LOOKUP_SKU, &["s", &s]).await, "ux_products_sku");
+    assert_indexed("sku", &plan(p, &products::SQL_LOOKUP_SKU, &["s", &s]).await, "ix_products_sku");
     let latin = plan(p, &products::SQL_SEARCH_LATIN, &["\"blu\"* \"buc\"*", "s", "20"]).await;
     assert_indexed("latin search", &latin, "VIRTUAL TABLE INDEX");
     assert!(latin.iter().any(|d| d.contains("sqlite_autoindex_products_1")), "join by PK: {latin:?}");

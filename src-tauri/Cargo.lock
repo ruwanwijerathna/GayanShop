@@ -1461,7 +1461,6 @@ version = "0.1.0"
 dependencies = [
  "argon2",
  "base64 0.22.1",
- "bitflags 2.13.2",
  "chrono",
  "chrono-tz",
  "hex",

@@ -16,10 +16,33 @@ async fn pragmas_and_schema_version() {
     assert_eq!(scalar_i64(p, "PRAGMA foreign_keys").await, 1);
     assert_eq!(
         t.db.schema_version().await.unwrap(),
-        5,
-        "0001_init + 0002_report_indexes + 0003_shared_barcodes + 0004_salesperson + 0005_exchanges"
+        7,
+        "0001_init + 0002_report_indexes + 0003_shared_barcodes + 0004_salesperson + 0005_exchanges          + 0006_non_unique_sku + 0007_category_indexes"
     );
     assert_eq!(scalar_i64(p, "SELECT applying FROM sync_ctx WHERE id = 1").await, 0);
+}
+
+#[tokio::test]
+async fn category_counts_search_an_index_instead_of_scanning_every_product_or_expense() {
+    let t = open().await;
+    for (sql, index) in [
+        (
+            "SELECT c.id, (SELECT COUNT(*) FROM products p WHERE p.category_id = c.id AND p.deleted_at IS NULL)
+             FROM categories c WHERE c.store_id = 's' AND c.deleted_at IS NULL",
+            "ix_products_category",
+        ),
+        (
+            "SELECT c.id, (SELECT COUNT(*) FROM expenses e WHERE e.category_id = c.id AND e.deleted_at IS NULL)
+             FROM expense_categories c WHERE c.store_id = 's' AND c.deleted_at IS NULL",
+            "ix_expenses_category",
+        ),
+    ] {
+        let plan: Vec<(i64, i64, i64, String)> =
+            sqlx::query_as(&format!("EXPLAIN QUERY PLAN {sql}")).fetch_all(t.pool()).await.unwrap();
+        let steps: Vec<&str> = plan.iter().map(|r| r.3.as_str()).collect();
+        assert!(steps.iter().any(|s| s.contains(index)), "{index} unused: {steps:?}");
+        assert!(!steps.iter().any(|s| *s == "SCAN p" || *s == "SCAN e"), "full scan: {steps:?}");
+    }
 }
 
 #[tokio::test]

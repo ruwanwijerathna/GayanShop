@@ -102,8 +102,8 @@ async fn the_automatic_backup_runs_hourly_rotates_and_audits_failures_once() {
     let backups = t._dir.path().join("backups");
     let auto = backups.join(backup::AUTO_DIR);
     std::fs::create_dir_all(&auto).unwrap();
-    // Sixty days of older automatic backups already on disk (stand-ins), plus a file rotation must not touch.
-    for d in 1..=60 {
+    // One older automatic backup a day for 200 days (stand-ins), plus a file rotation must not touch.
+    for d in 1..=200 {
         let at = t.clock.now() - Duration::days(d);
         std::fs::write(auto.join(backup::auto_name("T01", at, identity.calendar.timezone)), b"old").unwrap();
     }
@@ -122,12 +122,15 @@ async fn the_automatic_backup_runs_hourly_rotates_and_audits_failures_once() {
             })
             .count()
     };
-    // 61 copies: rotation keeps the 48 newest (a count, so disk use stays bounded whatever the schedule);
-    // the 30 newest business days are among them, so the 13 oldest go.
-    assert_eq!(autos(&auto), 48);
-    let oldest = backup::auto_name("T01", t.clock.now() - Duration::days(60), identity.calendar.timezone);
-    let kept = backup::auto_name("T01", t.clock.now() - Duration::days(47), identity.calendar.timezone);
-    assert!(!auto.join(oldest).exists() && auto.join(kept).exists());
+    // 201 copies, one per business day: rotation keeps the 168 newest (a count, so disk use stays bounded
+    // whatever the schedule) plus the newest of each of the last 180 business days, so today and days 1–179
+    // stay (180 copies) and the 21 oldest go.
+    assert_eq!((backup::HOURLY_KEEP, backup::DAILY_KEEP), (168, 180));
+    assert_eq!(autos(&auto), 180);
+    let name = |d: i64| backup::auto_name("T01", t.clock.now() - Duration::days(d), identity.calendar.timezone);
+    assert!(auto.join(name(167)).exists(), "the newest 168 are kept");
+    assert!(auto.join(name(179)).exists(), "one a day for the last 180 business days");
+    assert!(!auto.join(name(180)).exists() && !auto.join(name(200)).exists(), "older ones go");
     assert!(auto.join("notes.txt").exists(), "only automatic backups are ever deleted");
     let status = backup::status(&t.db, t.clock.now()).await.unwrap();
     assert!(status.last_auto_at.is_some());

@@ -82,7 +82,7 @@ pub async fn count_tables(pool: &SqlitePool) -> Vec<TableCount> {
         "staff",
         "audit_logs",
         "sync_outbox",
-        "sync_inbox",
+        "sync_logs",
     ];
 
     let mut table_counts = Vec::with_capacity(tracked_tables.len());
@@ -147,12 +147,12 @@ pub async fn build_support_bundle(
     let audit_chain = AuditChainSummary { reports: chain_reports, all_valid };
 
     let last_logs = admin::logs_pool(pool, 25).await.unwrap_or_default();
-    let pending_outbox_row = sqlx::query("SELECT COUNT(*) FROM sync_outbox").fetch_one(pool).await;
-    let pending_outbox_count = pending_outbox_row.map_or(0, |r| r.try_get(0).unwrap_or(0));
-
-    let dead_ops_row =
-        sqlx::query("SELECT COUNT(*) FROM sync_dead_ops WHERE resolved_at IS NULL").fetch_one(pool).await;
-    let dead_ops_count = dead_ops_row.map_or(0, |r| r.try_get(0).unwrap_or(0));
+    // Ops still to send (pending, in flight or waiting to retry), and dead ops: the server refused them and
+    // they wait in the outbox for a manual decision (Settings → Sync).
+    let pending_outbox_count: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM sync_outbox WHERE status <> 'dead'").fetch_one(pool).await?;
+    let dead_ops_count: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM sync_outbox WHERE status = 'dead'").fetch_one(pool).await?;
 
     let sync = SyncDiagnostic { last_logs, pending_outbox_count, dead_ops_count };
     let logs = collect_log_files(log_dir, 64 * 1024);

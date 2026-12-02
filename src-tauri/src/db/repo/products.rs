@@ -169,7 +169,7 @@ pub static SQL_LOOKUP_BARCODE: LazyLock<String> = LazyLock::new(|| {
          ORDER BY p.name COLLATE NOCASE, p.id"
     )
 });
-/// Scanner lookup by in-store SKU: `ux_products_sku`.
+/// Scanner lookup by in-store SKU: `ix_products_sku` (non-unique since migration 0006).
 pub static SQL_LOOKUP_SKU: LazyLock<String> = LazyLock::new(|| {
     format!(
         "SELECT {SUMMARY_COLS} FROM products p
@@ -830,7 +830,9 @@ mod tests {
     fn codes_are_validated() {
         assert_eq!(clean_sku(" ab-12 ").as_deref(), Ok("AB-12"));
         assert!(clean_sku("").is_err());
-        assert!(clean_sku("12 34").is_err());
+        // Spaces are allowed (shared SKUs grouped by attributes); other punctuation is not.
+        assert_eq!(clean_sku(" 12 34 ").as_deref(), Ok("12 34"));
+        assert!(clean_sku("12/34").is_err());
         assert_eq!(clean_barcode("4792024015103").as_deref(), Ok("4792024015103"));
         assert_eq!(clean_barcode("4792024015108"), Err(AppError::validation("BARCODE_CHECK_DIGIT", "4792024015108")));
         assert!(clean_barcode("abc").is_err());
