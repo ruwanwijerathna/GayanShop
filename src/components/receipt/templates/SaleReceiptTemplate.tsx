@@ -153,7 +153,7 @@ export function SaleReceiptTemplate({
       {/* 7-day policy & Thank you note */}
       <div className="flex flex-col items-center gap-1 border-t border-dashed border-black/80 pt-2 text-center text-[8px]">
         {isPolicyVisible && <p className="px-1 text-[8px] leading-snug">{policyText}</p>}
-        <p className="font-bold text-[10px]">{RECEIPT_LABELS.THANK_YOU}</p>
+        <p className="whitespace-nowrap font-bold text-[10px]">{RECEIPT_LABELS.THANK_YOU}</p>
       </div>
 
       {/* Barcode128 or QR Code */}

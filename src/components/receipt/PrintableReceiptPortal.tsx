@@ -10,6 +10,7 @@ import { CommandError } from "@/db/client";
 import { usePrinterProfile, usePrintReceiptImage, useReceiptHeader } from "@/db/hooks";
 import { translateError } from "@/i18n";
 import { receiptImageFromElement } from "@/lib/receiptImage";
+import { receiptCssWidth } from "@/lib/receiptPaper";
 import {
   CashMovementTemplate,
   EstimateTemplate,
@@ -121,12 +122,15 @@ export function PrintableReceiptPortal() {
   const clear = usePrintReceiptStore((s) => s.clear);
   const sheet = useRef<HTMLDivElement>(null);
   const send = usePrintReceiptImage();
+  const paperWidth: PaperWidth = profile.data?.width ?? "mm80";
+  const paperRef = useRef(paperWidth);
   const sendRef = useRef(send.mutateAsync);
   const isPrintingRef = useRef(false);
 
   useEffect(() => {
     sendRef.current = send.mutateAsync;
-  }, [send.mutateAsync]);
+    paperRef.current = paperWidth;
+  }, [send.mutateAsync, paperWidth]);
 
   const itemToPrint: PrintableItem | null = useMemo(
     () => activeItem ?? (activeReceipt ? { type: "sale", data: activeReceipt } : null),
@@ -155,7 +159,7 @@ export function PrintableReceiptPortal() {
           ),
         );
 
-        const image = await receiptImageFromElement(node);
+        const image = await receiptImageFromElement(node, paperRef.current);
         await sendRef.current({
           image,
           orderId: reprint && activeReceipt ? activeReceipt.order_id : null,
@@ -172,8 +176,7 @@ export function PrintableReceiptPortal() {
 
   if (!itemToPrint) return null;
 
-  const paperWidth = profile.data?.width ?? "mm80";
-  const containerWidth = paperWidth === "mm58" ? "48mm" : "72mm";
+  const containerWidth = `${receiptCssWidth(paperWidth)}px`;
 
   return (
     <div

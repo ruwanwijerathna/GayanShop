@@ -218,3 +218,17 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
+
+/* Receipt rows ("label :" … value, in every receipt template): the label never wraps, and the value keeps to
+   the paper's right edge. Item names keep their own truncation (.truncate), and the signature boxes are divs. */
+.receipt-container .justify-between > span:first-child:not(:last-child, .truncate) {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.receipt-container .justify-between > span:last-child:not(:first-child) {
+  margin-left: auto;
+  text-align: right;
+}
+.receipt-container .justify-between > span.font-mono:last-child:not(:first-child) {
+  white-space: nowrap;
+}

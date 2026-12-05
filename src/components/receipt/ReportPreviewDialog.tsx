@@ -49,7 +49,7 @@ export function ReportPreviewDialog({
         </DialogHeader>
         {report && (
           <div className="flex min-h-0 flex-1 items-start justify-center overflow-y-auto rounded-md border bg-neutral-100/70 px-2 py-2">
-            <div className="h-fit w-full max-w-[72mm] rounded border border-border bg-white shadow-sm">
+            <div className="h-fit w-full max-w-[288px] rounded border border-border bg-white shadow-sm">
               <ReportReceiptTemplate
                 data={report}
                 logo={header.data?.logo}

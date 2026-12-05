@@ -167,7 +167,7 @@ export function ReturnExchangeTemplate({
       {/* 7-day policy & Thank you note */}
       <div className="flex flex-col items-center gap-1 border-t border-dashed border-black/80 pt-2 text-center text-xs">
         {isPolicyVisible && <p className="px-1 text-[11px] leading-snug">{policyText}</p>}
-        <p className="font-bold text-sm">{RECEIPT_LABELS.THANK_YOU}</p>
+        <p className="whitespace-nowrap font-bold text-sm">{RECEIPT_LABELS.THANK_YOU}</p>
       </div>
 
       {/* Barcode128 or QR Code */}

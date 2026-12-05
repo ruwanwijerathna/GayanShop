@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import type { Logo, PaperWidth } from "@/db/bindings";
 import { canvasFromLogo } from "@/lib/logoBitmap";
+import { receiptCssWidth } from "@/lib/receiptPaper";
 
 export interface ReceiptContainerProps {
   logo?: Logo | null;
@@ -24,7 +25,8 @@ export function ReceiptContainer({
     (logo ? canvasFromLogo(logo).toDataURL() : null) ??
     (typeof window !== "undefined" ? localStorage.getItem("receipt_logo_source") : null);
 
-  const containerWidth = paperWidth === "mm58" ? "48mm" : "72mm";
+  // Whole CSS pixels (half the paper's dots), so the printed picture is drawn at exactly 2×.
+  const containerWidth = `${receiptCssWidth(paperWidth)}px`;
 
   return (
     <div

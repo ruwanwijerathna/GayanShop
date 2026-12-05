@@ -56,7 +56,7 @@ export function ReceiptDialog({ receipt, error, onClose, isReprint = true }: Rec
         )}
         {r && (
           <div className="flex-1 min-h-0 overflow-y-auto px-2 py-2 bg-neutral-100/70 rounded-md border flex justify-center items-start">
-            <div className="w-full max-w-[72mm] bg-white shadow-sm rounded border border-border h-fit">
+            <div className="w-full max-w-[288px] bg-white shadow-sm rounded border border-border h-fit">
               <SinhalaReceiptTemplate receipt={r} qr={profile.data?.qr} paperWidth={profile.data?.width} />
             </div>
           </div>

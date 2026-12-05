@@ -76,7 +76,7 @@ export function ReceiptPreview({
       <div
         role="img"
         aria-label={t("preview.title")}
-        className="w-full max-w-[72mm] rounded-sm border border-border bg-white shadow-sm overflow-hidden"
+        className="w-full max-w-[288px] rounded-sm border border-border bg-white shadow-sm overflow-hidden"
       >
         <SinhalaReceiptTemplate
           receipt={sample}
