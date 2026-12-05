@@ -10,7 +10,7 @@ use crate::db::repo::inventory::{
     self, AdjustmentInput, CountInput, CountResult, DamageInput, MovementCursor, MovementPage, OversoldLayer,
     StockChange, StockValuation,
 };
-use crate::domain::permissions::{OWNER_ROLE, Perm};
+use crate::domain::permissions::Perm;
 use crate::error::AppResult;
 use crate::state::AppState;
 
@@ -89,36 +89,14 @@ pub async fn stock_movements(
     inventory::movements(&state.db.pool, &product_id, batch_item_id.as_deref(), cursor.as_ref(), limit).await
 }
 
-fn cost_plus_10(cost: i64) -> i64 {
-    cost.saturating_add((cost.saturating_add(5)) / 10)
-}
-
-/// For non-Owner roles (e.g. Manager), replace "At today's prices" with cost + 10% everywhere so true
-/// retail totals and margins remain visible to the Owner only.
-fn mask_retail_to_cost_plus_10(v: &mut StockValuation) {
-    for g in &mut v.by_category {
-        g.value_at_retail = cost_plus_10(g.value_at_cost);
-    }
-    for g in &mut v.by_batch {
-        g.value_at_retail = cost_plus_10(g.value_at_cost);
-    }
-    v.value_at_retail = if v.by_category.is_empty() {
-        cost_plus_10(v.value_at_cost)
-    } else {
-        v.by_category.iter().map(|g| g.value_at_retail).sum()
-    };
-}
-
 /// `as_of` = a business date (`YYYY-MM-DD`), or `None` for now.
 #[tauri::command]
 #[specta::specta]
 pub async fn stock_valuation(state: State<'_, AppState>, as_of: Option<String>) -> AppResult<StockValuation> {
-    require(&state.auth, state.clock.as_ref(), Perm::REPORT_FINANCIAL, "reports", None)?;
-    let mut v = inventory::valuation(&state.db.pool, &store_id(&state)?, as_of.as_deref()).await?;
-    if session(&state)?.role_name != OWNER_ROLE {
-        mask_retail_to_cost_plus_10(&mut v);
-    }
-    Ok(v)
+    // Anyone signed in sees the full figures, like the Products & Stock page it sits on (owner's decision,
+    // 2026-12-05): no permission and no masking.
+    session(&state)?;
+    inventory::valuation(&state.db.pool, &store_id(&state)?, as_of.as_deref()).await
 }
 
 #[tauri::command]
@@ -142,42 +120,4 @@ pub async fn clear_product_stock(
     emit_changed(&app, &STOCK_TABLES);
     emit_changed(&app, &["products"]);
     Ok(cleared)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::db::repo::inventory::ValuationGroup;
-
-    #[test]
-    fn non_owner_retail_is_masked_to_cost_plus_10_percent() {
-        let mut v = StockValuation {
-            as_of: None,
-            total_units: 10,
-            value_at_cost: 100_000,
-            value_at_retail: 150_000,
-            by_category: vec![
-                ValuationGroup {
-                    id: None,
-                    label: String::new(),
-                    units: 4,
-                    value_at_cost: 40_000,
-                    value_at_retail: 65_000,
-                },
-                ValuationGroup {
-                    id: Some("c1".into()),
-                    label: "DSI".into(),
-                    units: 6,
-                    value_at_cost: 60_000,
-                    value_at_retail: 85_000,
-                },
-            ],
-            by_batch: vec![],
-            negative_layers: 0,
-        };
-        mask_retail_to_cost_plus_10(&mut v);
-        assert_eq!(v.value_at_retail, 110_000);
-        assert_eq!(v.by_category[0].value_at_retail, 44_000);
-        assert_eq!(v.by_category[1].value_at_retail, 66_000);
-    }
 }

@@ -6,11 +6,17 @@ import { invoke as __TAURI_INVOKE } from "@tauri-apps/api/core";
 
 /** Commands */
 export const commands = {
-	/**  Version and storage information for the about box and the support bundle. */
+	/**
+	 *  Version and storage information for the counter dashboard, which is the Owner's (owner's decision,
+	 *  2026-12-05).
+	 */
 	appInfo: () => typedError<AppInfo, AppError>(__TAURI_INVOKE("app_info")),
 	/**  What the shell needs to route: first-run wizard, login, or the app. */
 	appStatus: () => typedError<AppStatus_Serialize, AppError>(__TAURI_INVOKE("app_status")),
-	/**  SQLite quick_check plus the schema's integrity probes (ARCHITECTURE §13.2). */
+	/**
+	 *  SQLite quick_check plus the schema's integrity probes (ARCHITECTURE §13.2), shown on the Owner's counter
+	 *  dashboard.
+	 */
 	integrityCheck: () => typedError<IntegrityReport, AppError>(__TAURI_INVOKE("integrity_check")),
 	/**  Today's business date on this counter (store calendar, day cutoff), the default for report periods. */
 	businessToday: () => typedError<string, AppError>(__TAURI_INVOKE("business_today")),
@@ -134,11 +140,11 @@ export const commands = {
 	closeCashSession: (input: CloseInput_Deserialize) => typedError<ZReport_Serialize, AppError>(__TAURI_INVOKE("close_cash_session", { input })),
 	/**  This counter's recent sessions. */
 	listCashSessions: (limit: number) => typedError<CashSession_Serialize[], AppError>(__TAURI_INVOKE("list_cash_sessions", { limit })),
-	/**  Z-report of a closed session, or X-report of the open one. Own counter, or any with `REPORT_SALES`. */
+	/**  Z-report of a closed session, or X-report of the open one (the owner's, like the rest of the Cash page). */
 	cashSessionReport: (sessionId: string) => typedError<ZReport_Serialize, AppError>(__TAURI_INVOKE("cash_session_report", { sessionId })),
-	/**  Shift history (Today | History). `REPORT_SALES` sees every counter; anyone else sees this counter's shifts. */
+	/**  Shift history (Today | History), every counter's: the Cash page is the owner's. */
 	cashHistory: (filter: HistoryFilter_Deserialize, limit: number) => typedError<SessionHistory_Serialize, AppError>(__TAURI_INVOKE("cash_history", { filter, limit })),
-	/**  Print a closed session's Z-report again (`REPRINT_RECEIPT`; own counter, or any with `REPORT_SALES`). */
+	/**  Print a closed session's Z-report again (the owner's). */
 	reprintZReport: (sessionId: string) => typedError<null, AppError>(__TAURI_INVOKE("reprint_z_report", { sessionId })),
 	checkoutOrder: (input: CheckoutInput_Deserialize) => typedError<CheckoutResult_Serialize, AppError>(__TAURI_INVOKE("checkout_order", { input })),
 	/**

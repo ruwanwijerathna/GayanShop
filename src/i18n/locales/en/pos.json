@@ -194,6 +194,7 @@
   "noSession": "Open a cash session before selling.",
   "noSessionBadge": "Shift not started",
   "noSessionHint": "Start your shift in Cash Drawer with an opening float to unlock barcode scanning, billing, and receipts.",
+  "noSessionAskOwner": "Only the Owner can open the cash drawer. Ask the Owner to start the shift on this counter, and billing unlocks here.",
   "noSessionSteps": {
     "openTitle": "1. Open Drawer",
     "openDesc": "Enter your starting float in Cash.",

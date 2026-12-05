@@ -1,4 +1,6 @@
+import type { ReactNode } from "react";
 import {
+  Navigate,
   createHashHistory,
   createRootRoute,
   createRoute,
@@ -18,14 +20,28 @@ import { StaffScreen } from "@/features/staff/StaffScreen";
 import { AppShell } from "./AppShell";
 import { ProductsStockPage } from "./ProductsStockPage";
 import { SettingsPage } from "./SettingsPage";
+import { useSession } from "./session";
+import { isOwner, landingPath } from "@/lib/permissions";
 
 // Hash history: the app is served from Tauri's asset protocol, so routes must not depend on a server.
 const rootRoute = createRootRoute({ component: AppShell });
 
+/** The Owner's own pages: anyone else is sent to where they start (the till, or Products & Stock). Rust refuses
+ * the pages' commands to anyone else as well. */
+function OwnerOnly({ children }: { children: ReactNode }) {
+  const { session } = useSession();
+  if (!isOwner(session)) return <Navigate to={landingPath(session)} replace />;
+  return children;
+}
+
 export const homeRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/",
-  component: HomePage,
+  component: () => (
+    <OwnerOnly>
+      <HomePage />
+    </OwnerOnly>
+  ),
 });
 export const auditRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -51,7 +67,11 @@ export const batchesRoute = createRoute({
 export const cashRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/cash",
-  component: CashScreen,
+  component: () => (
+    <OwnerOnly>
+      <CashScreen />
+    </OwnerOnly>
+  ),
 });
 
 export const posRoute = createRoute({

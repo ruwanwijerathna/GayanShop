@@ -4,8 +4,10 @@ use serde::Serialize;
 use specta::Type;
 use tauri::State;
 
+use crate::auth::guard::require_owner;
 use crate::auth::session::SessionInfo;
 use crate::db::integrity::{self, IntegrityReport};
+use crate::domain::permissions::Perm;
 use crate::error::AppResult;
 use crate::state::AppState;
 
@@ -18,10 +20,12 @@ pub struct AppInfo {
     pub data_dir: String,
 }
 
-/// Version and storage information for the about box and the support bundle.
+/// Version and storage information for the counter dashboard, which is the Owner's (owner's decision,
+/// 2026-12-05).
 #[tauri::command]
 #[specta::specta]
 pub async fn app_info(state: State<'_, AppState>) -> AppResult<AppInfo> {
+    require_owner(&state.auth, state.clock.as_ref(), Perm::SETTINGS_MANAGE, "diagnostics")?;
     Ok(AppInfo {
         app_version: env!("CARGO_PKG_VERSION").to_owned(),
         schema_version: state.db.schema_version().await?,
@@ -29,10 +33,12 @@ pub async fn app_info(state: State<'_, AppState>) -> AppResult<AppInfo> {
     })
 }
 
-/// SQLite quick_check plus the schema's integrity probes (ARCHITECTURE §13.2).
+/// SQLite quick_check plus the schema's integrity probes (ARCHITECTURE §13.2), shown on the Owner's counter
+/// dashboard.
 #[tauri::command]
 #[specta::specta]
 pub async fn integrity_check(state: State<'_, AppState>) -> AppResult<IntegrityReport> {
+    require_owner(&state.auth, state.clock.as_ref(), Perm::SETTINGS_MANAGE, "diagnostics")?;
     integrity::check(&state.db.pool).await
 }
 

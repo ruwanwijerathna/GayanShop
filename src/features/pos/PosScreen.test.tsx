@@ -273,6 +273,28 @@ describe("PosScreen: shared barcodes", () => {
   });
 });
 
+describe("PosScreen without an open cash session", () => {
+  const renderClosed = (role: string) => {
+    vi.mocked(commands.currentCashSession).mockImplementation(() => ok(null));
+    function AsRole({ children }: { children: ReactNode }) {
+      const { setSession } = useSession();
+      useEffect(() => setSession(session({ role_name: role, permissions: ["SALE_CREATE"] })), [setSession]);
+      return <>{children}</>;
+    }
+    renderWithProviders(
+      <AsRole>
+        <PosScreen />
+      </AsRole>,
+    );
+  };
+
+  it("tells anyone else to ask the Owner, with no way into Cash", async () => {
+    renderClosed("Cashier");
+    expect(await screen.findByText(/Only the Owner can open the cash drawer/)).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Go to Cash/ })).not.toBeInTheDocument();
+  });
+});
+
 describe("PosScreen", () => {
   it("keeps the till simple: no on-screen keypad, even in touch screen mode", async () => {
     vi.mocked(commands.devicePreferences).mockImplementation(() =>

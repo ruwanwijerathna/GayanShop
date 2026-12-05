@@ -1,5 +1,5 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { commands } from "@/db/bindings";
 import { ok, openTab, renderWithProviders, session } from "@/test/render";
 import App from "./App";
@@ -29,10 +29,17 @@ vi.mock("@/db/bindings", () => ({
     logout: vi.fn(() => ok(null)),
     listProducts: vi.fn(() => ok([])),
     listCategories: vi.fn(() => ok([])),
+    currentCashSession: vi.fn(() => ok(null)),
   },
 }));
 
 const status = vi.mocked(commands.appStatus);
+
+// A redirect leaves its hash behind: every test starts on the default route.
+beforeEach(() => {
+  window.location.hash = "";
+  vi.mocked(commands.integrityCheck).mockClear();
+});
 
 describe("App routing", () => {
   it("shows the restore recovery instead of the login while a restore is pending", async () => {
@@ -126,9 +133,51 @@ describe("App routing", () => {
       }),
     );
     renderWithProviders(<App />);
-    expect(await screen.findByRole("heading", { name: "Counter status" })).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: "POS Terminal" })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /Audit log/ })).not.toBeInTheDocument();
+  });
+
+  it("shows the owner the counter dashboard, healthy", async () => {
+    loggedIn({ staff_id: "owner", role_name: "Owner" });
+    renderWithProviders(<App />);
+    expect(await screen.findByRole("heading", { name: "Counter status" })).toBeInTheDocument();
     expect(await screen.findByText("Healthy")).toBeInTheDocument();
+  });
+
+  it("sends a cashier who opens the counter dashboard to the till instead", async () => {
+    loggedIn();
+    renderWithProviders(<App />);
+    await waitFor(() => expect(window.location.hash).toBe("#/pos"));
+    expect(screen.queryByRole("heading", { name: "Counter status" })).not.toBeInTheDocument();
+    expect(commands.integrityCheck).not.toHaveBeenCalled();
+  });
+
+  it("sends a cashier who opens Cash to the till, and someone who can't sell to Products & Stock", async () => {
+    window.location.hash = "#/cash";
+    loggedIn();
+    const first = renderWithProviders(<App />);
+    await waitFor(() => expect(window.location.hash).toBe("#/pos"));
+    first.unmount();
+    window.location.hash = "#/cash";
+    loggedIn({ staff_id: "stock", role_name: "Stock keeper", permissions: ["PRODUCT_MANAGE"] });
+    renderWithProviders(<App />);
+    await waitFor(() => expect(window.location.hash).toBe("#/products"));
+  });
+
+  it("sends the owner from a till with no open session to Cash", async () => {
+    window.location.hash = "#/pos";
+    loggedIn({ staff_id: "owner", role_name: "Owner", permissions: ["SALE_CREATE"] });
+    renderWithProviders(<App />);
+    fireEvent.click(await screen.findByRole("link", { name: /Go to Cash/ }));
+    await waitFor(() => expect(window.location.hash).toBe("#/cash"));
+  });
+
+  it("lets the owner open Cash", async () => {
+    window.location.hash = "#/cash";
+    loggedIn({ staff_id: "owner", role_name: "Owner", permissions: ["CASH_SESSION_MANAGE"] });
+    renderWithProviders(<App />);
+    await screen.findByRole("link", { name: "Cash" });
+    expect(window.location.hash).toBe("#/cash");
   });
 
   it("applies the owner's language and hides audit log from the sidebar", async () => {
@@ -163,6 +212,7 @@ describe("App routing", () => {
         restore_pending: false,
       }),
     );
+    loggedIn({ staff_id: "owner", role_name: "Owner" });
     renderWithProviders(<App />);
     expect(await screen.findByRole("heading", { name: "Counter status" })).toBeInTheDocument();
 
@@ -234,9 +284,19 @@ describe("App sidebar", () => {
     loggedIn();
     renderWithProviders(<App />);
     expect(await screen.findByRole("link", { name: "POS Terminal" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Cash" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Products & Stock" })).toBeInTheDocument();
-    for (const hidden of ["Bills", "Customers", "Reports", "Audit log", "Staff", "Settings", "Stock"]) {
+    // Counter and Cash are the Owner's alone, whatever the role's permissions (a Cashier holds CASH_SESSION_MANAGE).
+    for (const hidden of [
+      "Counter",
+      "Cash",
+      "Bills",
+      "Customers",
+      "Reports",
+      "Audit log",
+      "Staff",
+      "Settings",
+      "Stock",
+    ]) {
       expect(screen.queryByRole("link", { name: hidden })).not.toBeInTheDocument();
     }
     expect(screen.queryByText("Management & Reports")).not.toBeInTheDocument();
@@ -347,11 +407,17 @@ describe("Products & Stock", () => {
     await waitFor(() => expect(window.location.hash).toContain("#/products"));
   });
 
-  it("gives a cashier no tools menu", async () => {
+  it("gives a cashier the full stock valuation and nothing else from the tools menu", async () => {
     loggedIn();
     renderWithProviders(<App />);
     fireEvent.click(await screen.findByRole("link", { name: "Products & Stock" }));
     expect(await screen.findByRole("grid", { name: "Products" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Products & Stock tools" })).not.toBeInTheDocument();
+    await openTools();
+    expect((await screen.findAllByRole("menuitem")).map((x) => x.textContent)).toEqual(["Stock Valuation"]);
+    fireEvent.click(screen.getByRole("menuitem", { name: "Stock Valuation" }));
+    const drawer = await screen.findByRole("dialog");
+    expect(await within(drawer).findByLabelText("As of (business date)")).toBeInTheDocument();
+    // No oversold-layers tab: that one still needs REPORT_FINANCIAL.
+    expect(within(drawer).queryByRole("tab")).not.toBeInTheDocument();
   });
 });

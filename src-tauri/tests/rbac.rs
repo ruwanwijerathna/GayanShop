@@ -4,7 +4,7 @@ mod common;
 
 use chrono::{Duration, TimeZone, Utc};
 use common::{META, TestDb, exec, open, scalar_i64};
-use gayanshop_lib::auth::guard::{Actor, require};
+use gayanshop_lib::auth::guard::{Actor, require, require_owner};
 use gayanshop_lib::auth::pin::PinHasher;
 use gayanshop_lib::auth::{ApprovalRequest, Auth, DeviceCtx, login, logout, request_approval, staff};
 use gayanshop_lib::clock::ManualClock;
@@ -127,6 +127,33 @@ async fn guard_distinguishes_forbidden_from_approval_required() {
         Err(AppError::Forbidden { perm: Perm::USER_MANAGE })
     );
     assert_eq!(require(&f.auth, &f.clock, Perm::VOID_ORDER, "o1", Some("bogus")), Err(AppError::InvalidApproval));
+}
+
+#[tokio::test]
+async fn owner_only_actions_refuse_every_other_role_even_with_the_permission_or_an_approval() {
+    let f = fixture().await;
+    assert_eq!(require_owner(&f.auth, &f.clock, Perm::CASH_SESSION_MANAGE, "cash_session"), Err(AppError::NotLoggedIn));
+
+    // The Supervisor's role holds CASH_PAY_IN_OUT, and could approve a cashier's pay-out before: neither counts now.
+    login(&f.t.db, &f.auth, &f.clock, &f.dev, "sup", "1357").await.unwrap();
+    assert!(require(&f.auth, &f.clock, Perm::CASH_PAY_IN_OUT, "cash_drawer", None).is_ok());
+    assert_eq!(
+        require_owner(&f.auth, &f.clock, Perm::CASH_PAY_IN_OUT, "cash_drawer"),
+        Err(AppError::Forbidden { perm: Perm::CASH_PAY_IN_OUT })
+    );
+    logout(&f.t.db, &f.auth, &f.clock, &f.dev).await.unwrap();
+
+    login(&f.t.db, &f.auth, &f.clock, &f.dev, "cashier", "1111").await.unwrap();
+    for perm in [Perm::CASH_SESSION_MANAGE, Perm::DRAWER_NO_SALE, Perm::REPORT_SALES, Perm::SETTINGS_MANAGE] {
+        assert_eq!(require_owner(&f.auth, &f.clock, perm, "x"), Err(AppError::Forbidden { perm }));
+    }
+    logout(&f.t.db, &f.auth, &f.clock, &f.dev).await.unwrap();
+
+    login(&f.t.db, &f.auth, &f.clock, &f.dev, "owner", "246810").await.unwrap();
+    assert_eq!(
+        require_owner(&f.auth, &f.clock, Perm::CASH_SESSION_MANAGE, "cash_session"),
+        Ok(Actor { staff_id: "owner".into(), approved_by: None })
+    );
 }
 
 #[tokio::test]

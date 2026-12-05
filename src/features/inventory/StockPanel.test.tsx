@@ -91,8 +91,12 @@ describe("StockPanel", () => {
     if (row) expect(within(row).getByText("-2")).toBeInTheDocument();
   });
 
-  it("shows nothing to someone who may not see financial reports", () => {
+  it("shows everyone the full valuation, but oversold layers only with financial reports", async () => {
     renderAs(["SALE_CREATE"]);
+    // The exact figures the command returns: no masking on the way.
+    expect(await screen.findByTestId("value-at-cost")).toHaveTextContent("Rs 1,250.00");
+    expect(screen.getByTestId("potential-margin")).toHaveTextContent("Rs 950.00");
     expect(screen.queryByRole("tab")).not.toBeInTheDocument();
+    expect(commands.oversoldLayers).not.toHaveBeenCalled();
   });
 });

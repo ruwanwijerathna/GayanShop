@@ -61,6 +61,7 @@ import { useScanHandler, useScanner } from "@/hardware/scanner/ScannerProvider";
 import { translateError } from "@/i18n";
 import { playCue } from "@/lib/audio";
 import { formatMoney } from "@/lib/money";
+import { isOwner } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
 import { Cart } from "./components/Cart";
 import { ExchangeDialog } from "./components/ExchangeDialog";
@@ -95,9 +96,12 @@ const DIALOG_TO_KEY: Record<Dialog, string> = {
 /** The till (doc §1.9). Needs an open cash session on this counter. */
 export function PosScreen() {
   const { t } = useTranslation("pos");
+  const { session } = useSession();
   const cash = useCurrentCashSession();
   if (cash.isPending) return null;
   if (!cash.data) {
+    // Cash is the Owner's page: anyone else waits for the Owner to open this counter's drawer.
+    const owner = isOwner(session);
     return (
       // Safe centring: when a banner above leaves less room than the card needs, it starts at the top instead of
       // spilling upwards over the banner.
@@ -116,15 +120,17 @@ export function PosScreen() {
             {t("noSession")}
           </h1>
           <p className="mt-2.5 max-w-xl text-sm leading-relaxed text-muted-foreground sm:text-base">
-            {t("noSessionHint")}
+            {owner ? t("noSessionHint") : t("noSessionAskOwner")}
           </p>
 
-          <Button asChild size="pos" className="mt-7 gap-2 px-8 text-base shadow-sm">
-            <Link to="/cash">
-              {t("openCash")}
-              <ArrowRight className="h-4 w-4" />
-            </Link>
-          </Button>
+          {owner && (
+            <Button asChild size="pos" className="mt-7 gap-2 px-8 text-base shadow-sm">
+              <Link to="/cash">
+                {t("openCash")}
+                <ArrowRight className="h-4 w-4" />
+              </Link>
+            </Button>
+          )}
 
           <div className="mt-10 grid w-full grid-cols-1 gap-3.5 border-t border-border/60 pt-8 text-left sm:grid-cols-3">
             <div className="rounded-xl border border-border/50 bg-background/50 p-4">

@@ -42,7 +42,7 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar";
 import type { Perm } from "@/db/bindings";
-import { hasPerm } from "@/lib/permissions";
+import { hasPerm, isOwner } from "@/lib/permissions";
 import { useSession } from "../session";
 import { WithTooltip } from "@/components/common/WithTooltip";
 
@@ -65,6 +65,8 @@ interface NavItem {
   Icon: LucideIcon;
   /** Shown when the staff member holds any of these (hides only; Rust enforces). None ⇒ everyone. */
   perm?: Perm[];
+  /** The Owner's own page: no other role sees it, whatever its permissions. */
+  ownerOnly?: true;
 }
 
 interface NavGroup {
@@ -76,10 +78,10 @@ const GROUPS: NavGroup[] = [
   {
     label: "nav.groupSales",
     items: [
-      { to: "/", label: "nav.home", Icon: Store },
+      { to: "/", label: "nav.home", Icon: Store, ownerOnly: true },
       { to: "/pos", label: "nav.pos", Icon: ShoppingCart, perm: ["SALE_CREATE"] },
       { to: "/orders", label: "nav.orders", Icon: ScrollText, perm: ["REPORT_SALES", "REPRINT_RECEIPT"] },
-      { to: "/cash", label: "nav.cash", Icon: Banknote },
+      { to: "/cash", label: "nav.cash", Icon: Banknote, ownerOnly: true },
       { to: "/customers", label: "nav.customers", Icon: Contact, perm: ["CUSTOMER_VIEW"] },
     ],
   },
@@ -143,7 +145,8 @@ export function AppSidebar({
   const { toggleSidebar, state, isMobile } = useSidebar();
   const navigate = useNavigate();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
-  const allowed = (item: NavItem) => !item.perm || item.perm.some((p) => hasPerm(session, p));
+  const allowed = (item: NavItem) =>
+    (!item.ownerOnly || isOwner(session)) && (!item.perm || item.perm.some((p) => hasPerm(session, p)));
   const groups = GROUPS.map((g) => ({ ...g, items: g.items.filter(allowed) })).filter(
     (g) => g.items.length > 0,
   );

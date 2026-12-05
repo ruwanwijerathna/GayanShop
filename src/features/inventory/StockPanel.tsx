@@ -120,10 +120,9 @@ function GroupTable({
 
 function ValuationTab() {
   const { t } = useTranslation("inventory");
-  const { session } = useSession();
   const [date, setDate] = useState("");
   const asOf = /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : null;
-  const v = useStockValuation(asOf, session?.role_name ?? null);
+  const v = useStockValuation(asOf);
   const d = v.data;
   const totals: Totals | null = d
     ? { units: d.total_units, value_at_cost: d.value_at_cost, value_at_retail: d.value_at_retail }
@@ -211,15 +210,12 @@ function OversoldTab() {
   );
 }
 
-const TABS: { id: StockSection; icon: ReactNode; perm: Perm }[] = [
-  { id: "valuation", icon: <Scale aria-hidden />, perm: "REPORT_FINANCIAL" },
+/** Who may open each section (hides only; Rust enforces). Stock valuation is open to everyone (owner's
+ * decision, 2026-12-05); oversold layers still need REPORT_FINANCIAL. */
+const TABS: { id: StockSection; icon: ReactNode; perm?: Perm }[] = [
+  { id: "valuation", icon: <Scale aria-hidden /> },
   { id: "oversold", icon: <TriangleAlert aria-hidden />, perm: "REPORT_FINANCIAL" },
 ];
-
-/** Who may open a stock section (hides only; Rust enforces, asking a supervisor where needed). */
-export const STOCK_SECTION_PERMS: Record<StockSection, Perm> = Object.fromEntries(
-  TABS.map((x) => [x.id, x.perm]),
-) as Record<StockSection, Perm>;
 
 /**
  * Some of the stock tools, for the Products & Stock page (composed in `src/app`, since features never
@@ -232,7 +228,7 @@ export function StockPanel({ sections, label }: { sections: readonly StockSectio
   // In the order given: the first section the staff member may open is the one shown first.
   const visible = sections
     .map((id) => TABS.find((x) => x.id === id))
-    .filter((x): x is (typeof TABS)[number] => x !== undefined && hasPerm(session, x.perm));
+    .filter((x): x is (typeof TABS)[number] => x !== undefined && (!x.perm || hasPerm(session, x.perm)));
   const [picked, setPicked] = useState<StockSection | null>(null);
   const first = visible[0];
   if (!first) return null;

@@ -2,7 +2,7 @@
 
 use super::Auth;
 use crate::clock::Clock;
-use crate::domain::permissions::Perm;
+use crate::domain::permissions::{OWNER_ROLE, Perm};
 use crate::error::{AppError, AppResult};
 
 /// Who is performing an action, and who approved it if step-up auth was used.
@@ -36,4 +36,16 @@ pub fn require(
         };
     }
     if perm.approvable() { Err(AppError::ApprovalRequired { perm }) } else { Err(AppError::Forbidden { perm }) }
+}
+
+/// Owner-only actions: the Cash page (drawer sessions, pay-ins and pay-outs, no-sale, shift history and
+/// Z-reports) and the counter dashboard's diagnostics (owner's decision, 2026-12-05). Anyone else is refused
+/// with `Forbidden { perm }`, even when their role holds `perm` or they bring a supervisor's approval.
+/// Every call counts as activity for the idle auto-lock.
+pub fn require_owner(auth: &Auth, clock: &dyn Clock, perm: Perm, target_ref: &str) -> AppResult<Actor> {
+    let session = auth.sessions.touch(clock.now(), auth.idle_lock)?;
+    if session.role_name != OWNER_ROLE {
+        return Err(AppError::Forbidden { perm });
+    }
+    require(auth, clock, perm, target_ref, None)
 }

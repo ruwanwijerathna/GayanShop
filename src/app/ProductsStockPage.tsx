@@ -41,7 +41,6 @@ export function ProductsStockPage() {
   const products = useProducts();
   const clearStock = useClearProductStock();
   const canManage = hasPerm(session, "PRODUCT_MANAGE");
-  const canValue = hasPerm(session, "REPORT_FINANCIAL");
   const canData = hasPerm(session, "DATA_EXPORT") || hasPerm(session, "PRODUCT_MANAGE");
 
   return (
@@ -51,50 +50,47 @@ export function ProductsStockPage() {
           <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{t("app:nav.products")}</h1>
           <p className="text-sm text-muted-foreground">{t("subtitle")}</p>
         </div>
-        {(canManage || canValue || canData) && (
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-pos"
-                className="rounded-xl data-[state=open]:bg-accent"
-                aria-label={t("tools.label")}
+        {/* Stock Valuation is open to everyone, so the tools menu always shows. */}
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-pos"
+              className="rounded-xl data-[state=open]:bg-accent"
+              aria-label={t("tools.label")}
+            >
+              <MoreVertical aria-hidden />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            {canManage && (
+              <DropdownMenuItem className="min-h-11" onSelect={() => setCategoriesOpen(true)}>
+                <FolderTree aria-hidden />
+                {t("categories.title")}
+              </DropdownMenuItem>
+            )}
+            <DropdownMenuItem className="min-h-11" onSelect={() => setDrawer("valuation")}>
+              <Scale aria-hidden />
+              {t("tools.valuation")}
+            </DropdownMenuItem>
+            {canData && (
+              <DropdownMenuItem className="min-h-11" onSelect={() => setDrawer("data")}>
+                <ArrowLeftRight aria-hidden />
+                {t("tools.data")}
+              </DropdownMenuItem>
+            )}
+            {canManage && (
+              <DropdownMenuItem
+                className="min-h-11 text-amber-700 focus:text-amber-700 dark:text-amber-400"
+                onSelect={() => setClearAllStockOpen(true)}
               >
-                <MoreVertical aria-hidden />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              {canManage && (
-                <DropdownMenuItem className="min-h-11" onSelect={() => setCategoriesOpen(true)}>
-                  <FolderTree aria-hidden />
-                  {t("categories.title")}
-                </DropdownMenuItem>
-              )}
-              {canValue && (
-                <DropdownMenuItem className="min-h-11" onSelect={() => setDrawer("valuation")}>
-                  <Scale aria-hidden />
-                  {t("tools.valuation")}
-                </DropdownMenuItem>
-              )}
-              {canData && (
-                <DropdownMenuItem className="min-h-11" onSelect={() => setDrawer("data")}>
-                  <ArrowLeftRight aria-hidden />
-                  {t("tools.data")}
-                </DropdownMenuItem>
-              )}
-              {canManage && (
-                <DropdownMenuItem
-                  className="min-h-11 text-amber-700 focus:text-amber-700 dark:text-amber-400"
-                  onSelect={() => setClearAllStockOpen(true)}
-                >
-                  <Eraser aria-hidden />
-                  {t("clearAllStock")}
-                </DropdownMenuItem>
-              )}
-            </DropdownMenuContent>
-          </DropdownMenu>
-        )}
+                <Eraser aria-hidden />
+                {t("clearAllStock")}
+              </DropdownMenuItem>
+            )}
+          </DropdownMenuContent>
+        </DropdownMenu>
       </header>
       <ProductsScreen />
       <Sheet open={drawer !== null} onOpenChange={(o) => !o && setDrawer(null)}>
