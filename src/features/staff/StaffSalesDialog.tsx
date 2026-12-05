@@ -24,14 +24,16 @@ function TotalCard({
 }) {
   const { t } = useTranslation("staff");
   return (
-    <Card className="flex-row items-center gap-4 px-5 py-4 shadow-sm" role="group" aria-label={label}>
-      <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary [&_svg]:size-6">
+    <Card className="flex-row items-center gap-3.5 px-4 py-3.5 shadow-sm" role="group" aria-label={label}>
+      <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary [&_svg]:size-5">
         {icon}
       </span>
-      <div className="min-w-0">
-        <div className="truncate text-sm text-muted-foreground">{label}</div>
-        <div className="text-2xl font-semibold leading-tight tabular-nums">{formatMoney(total)}</div>
-        <div className="text-xs text-muted-foreground">{t("sales.orders", { count: orders })}</div>
+      <div className="min-w-0 flex-1">
+        <div className="text-xs font-medium text-muted-foreground">{label}</div>
+        <div className="mt-0.5 text-lg font-semibold leading-tight tabular-nums sm:text-xl">
+          {formatMoney(total)}
+        </div>
+        <div className="mt-0.5 text-xs text-muted-foreground">{t("sales.orders", { count: orders })}</div>
       </div>
     </Card>
   );
@@ -45,7 +47,7 @@ export function StaffSalesDialog({ member, onClose }: { member: StaffMember; onC
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-4xl">
+      <DialogContent className="w-[calc(100%-2rem)] sm:max-w-3xl lg:max-w-4xl">
         <DialogHeader>
           <DialogTitle className="text-xl">{t("sales.title", { name: member.display_name })}</DialogTitle>
           <DialogDescription>
@@ -62,7 +64,7 @@ export function StaffSalesDialog({ member, onClose }: { member: StaffMember; onC
         {sales.isLoading && <Skeleton className="h-64 w-full" />}
         {sales.data && (
           <div className="flex flex-col gap-5">
-            <div className="grid gap-4 sm:grid-cols-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <TotalCard
                 label={t("sales.week")}
                 total={sales.data.week.total}
@@ -82,7 +84,9 @@ export function StaffSalesDialog({ member, onClose }: { member: StaffMember; onC
                 icon={<CalendarClock aria-hidden />}
               />
             </div>
-            <StaffDailySalesBar days={sales.data.daily} />
+            <div className="rounded-xl border border-border/60 bg-muted/10 p-4">
+              <StaffDailySalesBar days={sales.data.daily} />
+            </div>
           </div>
         )}
       </DialogContent>
