@@ -393,6 +393,18 @@ function useCashMutation<TArgs, TResult>(fn: (args: TArgs) => Promise<TResult>) 
   return useMutation({ mutationFn: fn, onSuccess: () => qc.invalidateQueries({ queryKey: ["cash"] }) });
 }
 
+/** The till's session: this counter's open one, or a zero-float one opened now (idempotent in Rust). */
+export function useEnsureCashSession() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => unwrap(commands.ensureCashSession()),
+    onSuccess: (opened) => {
+      qc.setQueryData(queryKeys.cashSession, opened);
+      void qc.invalidateQueries({ queryKey: ["cash"] });
+    },
+  });
+}
+
 export function useOpenCashSession() {
   return useCashMutation((openingFloat: number) =>
     unwrap(commands.openCashSession({ opening_float: openingFloat })),

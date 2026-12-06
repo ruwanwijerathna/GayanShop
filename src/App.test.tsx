@@ -164,14 +164,6 @@ describe("App routing", () => {
     await waitFor(() => expect(window.location.hash).toBe("#/products"));
   });
 
-  it("sends the owner from a till with no open session to Cash", async () => {
-    window.location.hash = "#/pos";
-    loggedIn({ staff_id: "owner", role_name: "Owner", permissions: ["SALE_CREATE"] });
-    renderWithProviders(<App />);
-    fireEvent.click(await screen.findByRole("link", { name: /Go to Cash/ }));
-    await waitFor(() => expect(window.location.hash).toBe("#/cash"));
-  });
-
   it("lets the owner open Cash", async () => {
     window.location.hash = "#/cash";
     loggedIn({ staff_id: "owner", role_name: "Owner", permissions: ["CASH_SESSION_MANAGE"] });

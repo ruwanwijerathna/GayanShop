@@ -1,3 +1,4 @@
+import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 // The till end to end against mocked commands: scan → cart, F2 quick sale, F4 phone, F9 pay with change,
 // the supervisor step-up on an above-limit discount, an unknown barcode, hold, and the debounced save.
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
@@ -20,6 +21,7 @@ vi.mock("@/lib/audio", () => ({ playCue: vi.fn(), setAudioPrefs: vi.fn() }));
 vi.mock("@/db/bindings", () => ({
   commands: {
     currentCashSession: vi.fn(),
+    ensureCashSession: vi.fn(),
     searchProducts: vi.fn(),
     lookupProductCodeMatches: vi.fn(),
     getProduct: vi.fn(),
@@ -274,10 +276,22 @@ describe("PosScreen: shared barcodes", () => {
 });
 
 describe("PosScreen without an open cash session", () => {
+  /** No session until the till opens one; from then on, the open session (as Rust would answer). */
+  let open: CashSession | null = null;
+  let client: QueryClient | null = null;
+  const opensAs = (s: CashSession) => () => {
+    open = s;
+    return ok(s);
+  };
   const renderClosed = (role: string) => {
-    vi.mocked(commands.currentCashSession).mockImplementation(() => ok(null));
+    open = null;
+    vi.mocked(commands.currentCashSession).mockImplementation(() => ok(open));
     function AsRole({ children }: { children: ReactNode }) {
       const { setSession } = useSession();
+      const qc = useQueryClient();
+      useEffect(() => {
+        client = qc;
+      }, [qc]);
       useEffect(() => setSession(session({ role_name: role, permissions: ["SALE_CREATE"] })), [setSession]);
       return <>{children}</>;
     }
@@ -288,10 +302,41 @@ describe("PosScreen without an open cash session", () => {
     );
   };
 
-  it("tells anyone else to ask the Owner, with no way into Cash", async () => {
+  for (const role of ["Cashier", "Owner"]) {
+    it(`opens a zero-float session itself and goes straight to billing (${role})`, async () => {
+      vi.mocked(commands.ensureCashSession).mockImplementation(opensAs({ ...OPEN, opening_float: 0 }));
+      renderClosed(role);
+      expect(await screen.findByLabelText(/Scan or search/)).toBeInTheDocument();
+      expect(commands.ensureCashSession).toHaveBeenCalledTimes(1);
+      expect(screen.queryByText("Shift not started")).not.toBeInTheDocument();
+    });
+  }
+
+  it("says why when the session can't be opened, and tries again on Retry", async () => {
+    vi.mocked(commands.ensureCashSession).mockImplementation(() =>
+      err({ kind: "FORBIDDEN", perm: "SALE_CREATE" }),
+    );
     renderClosed("Cashier");
-    expect(await screen.findByText(/Only the Owner can open the cash drawer/)).toBeInTheDocument();
+    expect(await screen.findByText("You don't have permission to do this.")).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /Go to Cash/ })).not.toBeInTheDocument();
+    vi.mocked(commands.ensureCashSession).mockImplementation(opensAs(OPEN));
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(await screen.findByLabelText(/Scan or search/)).toBeInTheDocument();
+    expect(commands.ensureCashSession).toHaveBeenCalledTimes(2);
+  });
+
+  it("opens a fresh session when the shift is closed while the till is open", async () => {
+    vi.mocked(commands.ensureCashSession).mockImplementation(opensAs(OPEN));
+    renderClosed("Cashier");
+    expect(await screen.findByLabelText(/Scan or search/)).toBeInTheDocument();
+    // The Owner closes the shift on the Cash page; the till hears it through a refetch.
+    open = null;
+    vi.mocked(commands.ensureCashSession).mockImplementation(opensAs({ ...OPEN, id: "cs2" }));
+    await act(async () => {
+      await client?.invalidateQueries({ queryKey: ["cash"] });
+    });
+    await waitFor(() => expect(commands.ensureCashSession).toHaveBeenCalledTimes(2));
+    expect(await screen.findByLabelText(/Scan or search/)).toBeInTheDocument();
   });
 });
 

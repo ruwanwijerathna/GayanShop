@@ -49,6 +49,7 @@ import {
   useCheckoutOrder,
   useCurrentCart,
   useCurrentCashSession,
+  useEnsureCashSession,
   useHoldCart,
   usePrinterProfile,
   useProductSearch,
@@ -93,14 +94,29 @@ const DIALOG_TO_KEY: Record<Dialog, string> = {
   exchange: "F12",
 };
 
-/** The till (doc §1.9). Needs an open cash session on this counter. */
+/** The till (doc §1.9). Sells into this counter's open cash session, and opens one with a zero float when there
+ * is none (owner's decision, 2026-12-06): staff never wait for the Owner, who counts and closes it on Cash. */
 export function PosScreen() {
-  const { t } = useTranslation("pos");
+  const { t, i18n } = useTranslation(["pos", "common"]);
   const { session } = useSession();
   const cash = useCurrentCashSession();
+  const ensure = useEnsureCashSession();
+  const needsSession = cash.isSuccess && !cash.data;
+  const { mutate: openNow, reset: rearm, isIdle, isSuccess: opened } = ensure;
+  useEffect(() => {
+    if (needsSession && isIdle) openNow();
+  }, [needsSession, isIdle, openNow]);
+  // Once the till has its session, re-arm: if the Owner closes the shift while the till is open, the next
+  // check opens a fresh one.
+  const hasSession = Boolean(cash.data);
+  useEffect(() => {
+    if (hasSession && opened) rearm();
+  }, [hasSession, opened, rearm]);
   if (cash.isPending) return null;
   if (!cash.data) {
-    // Cash is the Owner's page: anyone else waits for the Owner to open this counter's drawer.
+    // Opening the session: nothing to show for the moment it takes.
+    if (!ensure.isError) return null;
+    // It couldn't be opened (for example, this staff member may not sell): say why, and offer another try.
     const owner = isOwner(session);
     return (
       // Safe centring: when a banner above leaves less room than the card needs, it starts at the top instead of
@@ -120,8 +136,20 @@ export function PosScreen() {
             {t("noSession")}
           </h1>
           <p className="mt-2.5 max-w-xl text-sm leading-relaxed text-muted-foreground sm:text-base">
-            {owner ? t("noSessionHint") : t("noSessionAskOwner")}
+            {ensure.error instanceof CommandError
+              ? translateError(i18n.t, ensure.error.error)
+              : t("noSessionHint")}
           </p>
+
+          <Button
+            type="button"
+            size="pos"
+            variant="outline"
+            className="mt-7 px-8 text-base"
+            onClick={() => ensure.reset()}
+          >
+            {t("common:actions.retry")}
+          </Button>
 
           {owner && (
             <Button asChild size="pos" className="mt-7 gap-2 px-8 text-base shadow-sm">

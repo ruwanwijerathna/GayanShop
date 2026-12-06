@@ -609,6 +609,35 @@ pub async fn open(db: &Db, ctx: &WriteCtx, actor: &Actor, opening_float: i64) ->
     if require_open(tx.conn(), &ctx.device_id).await.is_ok() {
         return Err(AppError::validation("SESSION_ALREADY_OPEN", "close the open session first"));
     }
+    let session = insert_session(tx.conn(), ctx, actor, opening_float, false).await?;
+    tx.commit().await?;
+    Ok(session)
+}
+
+/// The till's guarantee that it can sell (owner's decision, 2026-12-06): this counter's open session, or a new
+/// one opened now with a zero float when there is none. Idempotent: the check and the insert share one write
+/// transaction (the single writer), and `ux_one_open_session` backs it, so rapid or concurrent calls and
+/// restarts never open a second session. Audited as `CASH_SESSION_OPEN` with `"auto": true`; the Owner counts,
+/// adjusts and closes it on the Cash page like any other.
+pub async fn ensure_open(db: &Db, ctx: &WriteCtx, actor: &Actor) -> AppResult<CashSession> {
+    let mut tx = db.write().await?;
+    if let Ok(id) = require_open(tx.conn(), &ctx.device_id).await {
+        let session = get(tx.conn(), &id).await?;
+        tx.commit().await?;
+        return Ok(session);
+    }
+    let session = insert_session(tx.conn(), ctx, actor, 0, true).await?;
+    tx.commit().await?;
+    Ok(session)
+}
+
+async fn insert_session(
+    conn: &mut SqliteConnection,
+    ctx: &WriteCtx,
+    actor: &Actor,
+    opening_float: i64,
+    auto: bool,
+) -> AppResult<CashSession> {
     let id = new_id();
     sqlx::query(
         "INSERT INTO cash_sessions (id, store_id, device_id, business_date, opened_by, opened_at, opening_float,
@@ -622,21 +651,16 @@ pub async fn open(db: &Db, ctx: &WriteCtx, actor: &Actor, opening_float: i64) ->
     .bind(&actor.staff_id)
     .bind(&ctx.now)
     .bind(opening_float)
-    .execute(tx.conn())
+    .execute(&mut *conn)
     .await?;
-    outbox::enqueue_upsert(tx.conn(), "cash_sessions", &id, &ctx.now).await?;
-    audit_row(
-        tx.conn(),
-        ctx,
-        actor,
-        AuditAction::CASH_SESSION_OPEN,
-        ("cash_session", &id),
-        json!({ "opening_float": opening_float }),
-    )
-    .await?;
-    let session = get(tx.conn(), &id).await?;
-    tx.commit().await?;
-    Ok(session)
+    outbox::enqueue_upsert(&mut *conn, "cash_sessions", &id, &ctx.now).await?;
+    let metadata = if auto {
+        json!({ "opening_float": opening_float, "auto": true })
+    } else {
+        json!({ "opening_float": opening_float })
+    };
+    audit_row(&mut *conn, ctx, actor, AuditAction::CASH_SESSION_OPEN, ("cash_session", &id), metadata).await?;
+    get(&mut *conn, &id).await
 }
 
 pub(crate) async fn insert_movement(

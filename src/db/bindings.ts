@@ -132,6 +132,11 @@ export const commands = {
 	/**  This counter's open session, if any (any logged-in staff member: the till needs it). */
 	currentCashSession: () => typedError<CashSession_Serialize | null, AppError>(__TAURI_INVOKE("current_cash_session")),
 	openCashSession: (input: OpenSessionInput) => typedError<CashSession_Serialize, AppError>(__TAURI_INVOKE("open_cash_session", { input })),
+	/**
+	 *  The till's session on this counter, opening one with a zero float if none is open (anyone who may sell).
+	 *  Idempotent: never a second open session, however often or concurrently it is called.
+	 */
+	ensureCashSession: () => typedError<CashSession_Serialize, AppError>(__TAURI_INVOKE("ensure_cash_session")),
 	/**  Pay-in or pay-out with a reason; returns the updated X-report. */
 	cashDrawerMovement: (input: DrawerMovementInput, approvalId: string | null) => typedError<ZReport_Serialize, AppError>(__TAURI_INVOKE("cash_drawer_movement", { input, approvalId })),
 	/**  Open the drawer without a sale. */

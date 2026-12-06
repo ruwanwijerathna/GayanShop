@@ -3,7 +3,7 @@
 
 mod common;
 
-use common::{BD, NOW, Sale, checkout, ctx_at, exec, open, scalar_i64, seed, store};
+use common::{BD, CASHIER, NOW, Sale, checkout, ctx_at, exec, open, scalar_i64, seed, store, till};
 use gayanshop_lib::auth::guard::Actor;
 use gayanshop_lib::db::repo::WriteCtx;
 use gayanshop_lib::db::repo::cash::{self, CloseInput, DenominationCount, DrawerMovementKind};
@@ -217,4 +217,78 @@ async fn z_report_totals_sales_payments_voids_and_reconciles_cash() {
     .execute(p)
     .await;
     assert!(late.unwrap_err().to_string().contains("sales are final"));
+}
+
+async fn open_sessions(pool: &sqlx::SqlitePool) -> i64 {
+    scalar_i64(pool, "SELECT COUNT(*) FROM cash_sessions WHERE status = 'open'").await
+}
+
+async fn auto_opens(pool: &sqlx::SqlitePool) -> i64 {
+    scalar_i64(
+        pool,
+        "SELECT COUNT(*) FROM audit_logs WHERE action = 'CASH_SESSION_OPEN' AND json_extract(metadata, '$.auto') = 1",
+    )
+    .await
+}
+
+#[tokio::test]
+async fn the_till_auto_opens_a_zero_float_session_once_for_whoever_sells() {
+    let t = till().await;
+    let ctx = t.ctx();
+    let cashier = Actor { staff_id: CASHIER.into(), approved_by: None };
+    cash::close(&t.t.db, &ctx, &t.owner(), &close_input(0)).await.unwrap();
+    assert_eq!(open_sessions(t.pool()).await, 0);
+
+    // A cashier reaches the till with no session open: one opens, with a zero float, in their name.
+    let first = cash::ensure_open(&t.t.db, &ctx, &cashier).await.unwrap();
+    assert_eq!((first.status.as_str(), first.opening_float, first.opened_by.as_str()), ("open", 0, CASHIER));
+    assert_ne!(first.id, t.session_id);
+    // Again, and for the Owner: the same session, nothing new written.
+    let owner = t.owner();
+    for actor in [&cashier, &owner] {
+        assert_eq!(cash::ensure_open(&t.t.db, &ctx, actor).await.unwrap().id, first.id);
+    }
+    assert_eq!((open_sessions(t.pool()).await, auto_opens(t.pool()).await), (1, 1));
+    let synced: i64 =
+        scalar_i64(t.pool(), &format!("SELECT COUNT(*) FROM sync_outbox WHERE row_id = '{}'", first.id)).await;
+    assert!(synced >= 1, "the auto-opened session syncs like any other");
+
+    // The Owner closes it later with a Z-report, as with any session.
+    let z = cash::close(&t.t.db, &ctx_at(&t.s, "2026-11-08T20:00:00.000Z"), &t.owner(), &close_input(0)).await.unwrap();
+    assert_eq!((z.session.status.as_str(), z.expected_cash, z.variance), ("closed", 0, Some(0)));
+
+    // With no session again, the Owner at the till gets one too.
+    let owners = cash::ensure_open(&t.t.db, &ctx, &t.owner()).await.unwrap();
+    assert_eq!((owners.opening_float, owners.opened_by.as_str()), (0, t.s.owner_staff_id.as_str()));
+    assert_eq!((open_sessions(t.pool()).await, auto_opens(t.pool()).await), (1, 2));
+}
+
+#[tokio::test]
+async fn concurrent_till_checks_never_open_a_second_session() {
+    let t = till().await;
+    let ctx = t.ctx();
+    let cashier = Actor { staff_id: CASHIER.into(), approved_by: None };
+    cash::close(&t.t.db, &ctx, &t.owner(), &close_input(0)).await.unwrap();
+    let owner = t.owner();
+    let (a, b, c, d) = tokio::join!(
+        cash::ensure_open(&t.t.db, &ctx, &cashier),
+        cash::ensure_open(&t.t.db, &ctx, &cashier),
+        cash::ensure_open(&t.t.db, &ctx, &owner),
+        cash::ensure_open(&t.t.db, &ctx, &cashier),
+    );
+    let ids: Vec<String> = [a, b, c, d].into_iter().map(|r| r.unwrap().id).collect();
+    assert!(ids.iter().all(|id| id == &ids[0]), "{ids:?}");
+    assert_eq!((open_sessions(t.pool()).await, auto_opens(t.pool()).await), (1, 1));
+}
+
+#[tokio::test]
+async fn the_till_keeps_the_session_the_owner_opened() {
+    let t = till().await;
+    let ctx = t.ctx();
+    cash::close(&t.t.db, &ctx, &t.owner(), &close_input(0)).await.unwrap();
+    let opened = cash::open(&t.t.db, &ctx, &t.owner(), 500_000).await.unwrap();
+    let cashier = Actor { staff_id: CASHIER.into(), approved_by: None };
+    let got = cash::ensure_open(&t.t.db, &ctx, &cashier).await.unwrap();
+    assert_eq!((got.id.as_str(), got.opening_float), (opened.id.as_str(), 500_000));
+    assert_eq!((open_sessions(t.pool()).await, auto_opens(t.pool()).await), (1, 0));
 }

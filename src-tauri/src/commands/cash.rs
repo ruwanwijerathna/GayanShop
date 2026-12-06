@@ -1,12 +1,13 @@
 //! Cash-session commands (doc §3.4). The Cash page is the Owner's alone (owner's decision, 2026-12-05):
 //! opening and closing sessions, pay-ins and pay-outs, no-sale, shift history and X/Z-reports all go through
-//! [`require_owner`]. Only `current_cash_session` stays open to every signed-in staff member, because the
-//! till sells into the session the owner opened on this counter.
+//! [`require_owner`]. Two commands serve the till instead: `current_cash_session`, and
+//! `ensure_cash_session`, which opens a zero-float session when the counter has none (owner's decision,
+//! 2026-12-06), so staff can always sell and the Owner counts and closes the shift later.
 
 use tauri::{AppHandle, State};
 
 use super::{emit_changed, session, write_ctx};
-use crate::auth::guard::require_owner;
+use crate::auth::guard::{require, require_owner};
 use crate::db::repo::cash::{
     self, CashSession, CloseInput, DrawerMovementInput, HistoryFilter, OpenSessionInput, SessionHistory, ZReport,
 };
@@ -27,6 +28,21 @@ fn device_id(state: &AppState) -> AppResult<String> {
 pub async fn current_cash_session(state: State<'_, AppState>) -> AppResult<Option<CashSession>> {
     session(&state)?;
     cash::current(&state.db.pool, &device_id(&state)?).await
+}
+
+/// The till's session on this counter, opening one with a zero float if none is open (anyone who may sell).
+/// Idempotent: never a second open session, however often or concurrently it is called.
+#[tauri::command]
+#[specta::specta]
+pub async fn ensure_cash_session(app: AppHandle, state: State<'_, AppState>) -> AppResult<CashSession> {
+    let actor = require(&state.auth, state.clock.as_ref(), Perm::SALE_CREATE, "cash_session", None)?;
+    let ctx = write_ctx(&state)?;
+    let was_open = cash::current(&state.db.pool, &ctx.device_id).await?.is_some();
+    let session = cash::ensure_open(&state.db, &ctx, &actor).await?;
+    if !was_open {
+        emit_changed(&app, &["cash_sessions", "audit_logs"]);
+    }
+    Ok(session)
 }
 
 #[tauri::command]

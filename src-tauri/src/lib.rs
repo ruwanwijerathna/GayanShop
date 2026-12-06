@@ -119,6 +119,7 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
         commands::quick_sales::quick_sale_hint,
         commands::cash::current_cash_session,
         commands::cash::open_cash_session,
+        commands::cash::ensure_cash_session,
         commands::cash::cash_drawer_movement,
         commands::cash::no_sale,
         commands::cash::close_cash_session,
