@@ -57,6 +57,16 @@ impl ExportKind {
     }
 }
 
+/// Whether this export includes its cost (and derived profit) columns for a given viewer. Sales-by-product
+/// carries a `gross_profit` column, so — like the on-screen report — it is **owner-tier only** (owner's
+/// decision, 2026-12-07). The other kinds expose raw cost to any `VIEW_COST` holder, unchanged.
+pub fn with_cost_for(kind: ExportKind, role_name: &str, perms: crate::domain::permissions::PermMask) -> bool {
+    match kind {
+        ExportKind::SalesByProduct => crate::domain::permissions::is_owner_tier(role_name),
+        _ => perms.has(crate::domain::permissions::Perm::VIEW_COST),
+    }
+}
+
 /// One CSV cell. Numbers are never guarded (a negative amount must stay a number).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Cell {

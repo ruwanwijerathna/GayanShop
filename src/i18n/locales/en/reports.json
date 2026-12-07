@@ -7,7 +7,6 @@
   "storeWideNote": "Expenses, write-offs and batch cost variance belong to the whole store, so they stay store-wide on a counter's report.",
   "allTime": "All time",
   "empty": "Nothing in this period.",
-  "noCosts": "Costs and profit need the Financial reports and View cost permissions.",
   "unknownCostNote": "Quick sales and items without a cost count no cost of goods, so gross profit is higher than it really is.",
   "pnl": {
     "title": "Profit and loss",

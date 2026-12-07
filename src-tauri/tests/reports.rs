@@ -450,6 +450,39 @@ async fn the_pnl_identities_hold_and_match_raw_costs() {
     let masked = s.clone().without_costs();
     assert_eq!((masked.cogs, masked.net_profit, masked.operating_expenses), (None, None, None));
     assert_eq!(masked.net_sales, s.net_sales);
+    // Profit/cost and expenses mask independently (owner's decision, 2026-12-07): a Manager loses profit but
+    // keeps expenses; the profit mask takes net profit with it, but leaves operating expenses alone.
+    let no_profit = s.clone().without_profit();
+    assert_eq!(
+        (no_profit.cogs, no_profit.sales_cost, no_profit.allocation_variance),
+        (None, None, None),
+        "profit/cost-of-goods gone"
+    );
+    assert_eq!(
+        (no_profit.gross_profit, no_profit.gross_margin_bp, no_profit.net_profit),
+        (None, None, None),
+        "all profit figures gone"
+    );
+    assert_eq!(no_profit.operating_expenses, s.operating_expenses, "expenses untouched by the profit mask");
+    assert_eq!(no_profit.stock_write_offs, s.stock_write_offs);
+    assert_eq!(no_profit.net_sales, s.net_sales, "sales untouched");
+    let no_exp = s.clone().without_expenses();
+    assert_eq!((no_exp.operating_expenses, no_exp.stock_write_offs), (None, None), "expenses gone");
+    assert_eq!(no_exp.gross_profit, s.gross_profit, "profit untouched by the expense mask");
+    // What each seeded role actually receives from the command (`FinancialSummary::masked(report_access)`):
+    // owner-tier keeps profit + expenses, Manager/Admin keep expenses only, everyone else sales only.
+    use gayanshop_lib::domain::permissions::{default_roles, report_access};
+    for role in default_roles() {
+        let m = s.clone().masked(report_access(role.name, role.perms));
+        let owner_tier = role.name == "Owner" || role.name == "Support";
+        let financial = owner_tier || role.name == "Manager" || role.name == "Admin";
+        assert_eq!(m.gross_profit.is_some(), owner_tier, "{}: gross profit", role.name);
+        assert_eq!(m.cogs.is_some(), owner_tier, "{}: cogs", role.name);
+        assert_eq!(m.net_profit.is_some(), owner_tier, "{}: net profit", role.name);
+        assert_eq!(m.gross_margin_bp.is_some(), owner_tier, "{}: margin", role.name);
+        assert_eq!(m.operating_expenses.is_some(), financial, "{}: expenses", role.name);
+        assert_eq!(m.net_sales, s.net_sales, "{}: sales always shown", role.name);
+    }
     // The previous equivalent period comes back on request.
     let r = reports::report(pool, &cal(), &Period::Month { year: 2026, month: 1 }, None, true).await.unwrap();
     let prev = r.previous.unwrap();

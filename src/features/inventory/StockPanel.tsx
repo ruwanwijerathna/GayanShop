@@ -11,7 +11,7 @@ import { Label } from "@/components/ui/label";
 import type { Perm, ValuationGroup } from "@/db/bindings";
 import { useOversoldLayers, useStockValuation } from "@/db/hooks";
 import { formatMoney } from "@/lib/money";
-import { hasPerm } from "@/lib/permissions";
+import { hasPerm, isOwnerTier } from "@/lib/permissions";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 const FIELD = "h-12 text-base";
@@ -120,6 +120,9 @@ function GroupTable({
 
 function ValuationTab() {
   const { t } = useTranslation("inventory");
+  const { session } = useSession();
+  // Valuation (units, at-cost, at-retail) is open to everyone; the potential margin is profit, owner-tier only.
+  const showMargin = isOwnerTier(session);
   const [date, setDate] = useState("");
   const asOf = /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : null;
   const v = useStockValuation(asOf);
@@ -152,12 +155,14 @@ function ValuationTab() {
             <Kpi label={t("valuation.units")} value={String(d.total_units)} />
             <Kpi label={t("valuation.atCost")} value={formatMoney(d.value_at_cost)} testId="value-at-cost" />
             <Kpi label={t("valuation.atRetail")} value={formatMoney(d.value_at_retail)} />
-            <Kpi
-              label={t("valuation.margin")}
-              value={formatMoney(d.value_at_retail - d.value_at_cost)}
-              hint={bp === null ? undefined : t("valuation.marginHint", { pct: formatBp(bp) })}
-              testId="potential-margin"
-            />
+            {showMargin && (
+              <Kpi
+                label={t("valuation.margin")}
+                value={formatMoney(d.value_at_retail - d.value_at_cost)}
+                hint={bp === null ? undefined : t("valuation.marginHint", { pct: formatBp(bp) })}
+                testId="potential-margin"
+              />
+            )}
           </dl>
           {d.negative_layers > 0 && (
             <p role="status" className="flex items-center gap-2 rounded-md bg-warning/15 px-3 py-2">

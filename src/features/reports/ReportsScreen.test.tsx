@@ -1,8 +1,26 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { useEffect } from "react";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { useSession } from "@/app/session";
 import { commands, type FinancialSummary_Serialize as FinancialSummary } from "@/db/bindings";
-import { chooseOption, ok, renderWithProviders } from "@/test/render";
+import { chooseOption, ok, renderWithProviders, session } from "@/test/render";
 import { ReportsScreen, changeBp, formatBp, trendGranularity } from "./ReportsScreen";
+
+/** Render the Reports screen under a signed-in role. Profit is visible only to the owner tier. */
+function renderAs(role = "Owner") {
+  function Boot() {
+    const { setSession } = useSession();
+    useEffect(
+      () =>
+        setSession(
+          session({ role_name: role, permissions: ["REPORT_SALES", "REPORT_FINANCIAL", "VIEW_COST"] }),
+        ),
+      [setSession],
+    );
+    return <ReportsScreen />;
+  }
+  return renderWithProviders(<Boot />);
+}
 
 vi.mock("@/db/bindings", () => ({
   commands: {
@@ -162,7 +180,7 @@ beforeEach(() => {
 
 describe("ReportsScreen", () => {
   it("shows today's P&L against the previous day", async () => {
-    renderWithProviders(<ReportsScreen />);
+    renderAs();
     // The first render of the whole Reports screen can take over a second while the full suite runs in parallel.
     const pnl = await screen.findByRole("table", { name: "Profit and loss" }, { timeout: 5_000 });
     expect(commands.reportSummary).toHaveBeenCalledWith({ kind: "day", date: "2026-11-08" }, null, true);
@@ -180,7 +198,7 @@ describe("ReportsScreen", () => {
   });
 
   it("shows payments, sales by product and voids", async () => {
-    renderWithProviders(<ReportsScreen />);
+    renderAs();
     const payments = await screen.findByRole("region", { name: "Payments" });
     expect(within(payments).getByText("Card")).toBeInTheDocument();
     const salesBy = screen.getByRole("region", { name: "Sales by" });
@@ -202,7 +220,7 @@ describe("ReportsScreen", () => {
   });
 
   it("filters by counter and period", async () => {
-    renderWithProviders(<ReportsScreen />);
+    renderAs();
     await screen.findByRole("table", { name: "Profit and loss" });
     chooseOption(await screen.findByLabelText("Counter"), "T02");
     await waitFor(() =>
@@ -220,25 +238,54 @@ describe("ReportsScreen", () => {
     );
   });
 
-  it("hides cost lines when Rust leaves them out", async () => {
+  it("hides profit when the data is absent", async () => {
     vi.mocked(commands.reportSummary).mockImplementation(() =>
       ok({ current: summary(NO_COSTS), previous: null }),
     );
     vi.mocked(commands.reportSalesBy).mockImplementation(() =>
       ok([{ id: "p1", label: "Bucket", qty: 12, net: 540_000, cost: null }]),
     );
-    renderWithProviders(<ReportsScreen />);
+    renderAs();
     const pnl = await screen.findByRole("table", { name: "Profit and loss" });
     expect(within(pnl).queryByText("Net profit")).not.toBeInTheDocument();
     expect(within(pnl).queryByText("Previous")).not.toBeInTheDocument();
-    expect(screen.getByText(/need the Financial reports/)).toBeInTheDocument();
     const salesBy = screen.getByRole("region", { name: "Sales by" });
     await within(salesBy).findByText("Bucket");
     expect(within(salesBy).queryByText("Gross profit")).not.toBeInTheDocument();
   });
 
+  it.each(["Manager", "Admin", "Cashier", "Employee"])(
+    "hides every profit figure from %s, even when Rust sends them",
+    async (role) => {
+      // None of these roles is owner-tier: the mock returns full profit and a sales-by cost, yet none shows.
+      vi.mocked(commands.reportSalesBy).mockImplementation(() =>
+        ok([{ id: "p1", label: "Bucket", qty: 12, net: 540_000, cost: 300_000 }]),
+      );
+      renderAs(role);
+      const pnl = await screen.findByRole("table", { name: "Profit and loss" });
+      expect(within(pnl).getByText("Net sales")).toBeInTheDocument(); // sales stay
+      expect(within(pnl).queryByText("Item cost")).not.toBeInTheDocument();
+      expect(within(pnl).queryByText("Gross profit")).not.toBeInTheDocument();
+      expect(within(pnl).queryByText("Net profit")).not.toBeInTheDocument();
+      expect(within(pnl).queryByText("Profit margin")).not.toBeInTheDocument();
+      // No gross-profit KPI card anywhere on the screen.
+      expect(screen.queryByText("Gross profit")).not.toBeInTheDocument();
+      const salesBy = screen.getByRole("region", { name: "Sales by" });
+      await within(salesBy).findByText("Bucket");
+      expect(within(salesBy).queryByText("Gross profit")).not.toBeInTheDocument();
+    },
+  );
+
+  it.each(["Owner", "Support"])("shows the owner tier (%s) every profit figure", async (role) => {
+    renderAs(role);
+    const pnl = await screen.findByRole("table", { name: "Profit and loss" });
+    expect(within(pnl).getByText("Gross profit")).toBeInTheDocument();
+    expect(within(pnl).getByText("Net profit")).toBeInTheDocument();
+    expect(within(pnl).getByText("Profit margin")).toBeInTheDocument();
+  });
+
   it("charts a week's trend against the week before, with payments and sell-through", async () => {
-    renderWithProviders(<ReportsScreen />);
+    renderAs();
     await screen.findByRole("table", { name: "Profit and loss" });
     expect(screen.queryByRole("figure", { name: "Sales trend" })).not.toBeInTheDocument();
     expect(await screen.findByRole("figure", { name: "Payment methods" })).toBeInTheDocument();

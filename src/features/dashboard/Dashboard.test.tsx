@@ -1,8 +1,26 @@
 import { screen, waitFor, within } from "@testing-library/react";
+import { useEffect } from "react";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { useSession } from "@/app/session";
 import { commands, type FinancialSummary_Serialize as FinancialSummary } from "@/db/bindings";
-import { ok, renderWithProviders } from "@/test/render";
+import { ok, renderWithProviders, session } from "@/test/render";
 import { Dashboard, addDays } from "./Dashboard";
+
+/** Render the dashboard under a signed-in role. Gross profit is visible only to the owner tier. */
+function renderAs(role = "Owner") {
+  function Boot() {
+    const { setSession } = useSession();
+    useEffect(
+      () =>
+        setSession(
+          session({ role_name: role, permissions: ["REPORT_SALES", "REPORT_FINANCIAL", "VIEW_COST"] }),
+        ),
+      [setSession],
+    );
+    return <Dashboard />;
+  }
+  return renderWithProviders(<Boot />);
+}
 
 vi.mock("@/db/bindings", () => ({
   commands: {
@@ -64,7 +82,7 @@ beforeEach(() => {
 
 describe("Dashboard", () => {
   it("shows today against yesterday with the last 30 days sales trend and payment methods", async () => {
-    renderWithProviders(<Dashboard />);
+    renderAs();
     const board = await screen.findByRole("region", { name: "Today" });
     expect(await within(board).findByText("Rs 10,000.00", { selector: "span" })).toBeInTheDocument();
     expect(within(board).getAllByText("+25.0% vs yesterday")).toHaveLength(2);
@@ -93,6 +111,18 @@ describe("Dashboard", () => {
     expect(within(board).queryByText("Gross profit")).not.toBeInTheDocument();
     expect(within(board).queryByText(/vs yesterday/)).not.toBeInTheDocument();
     expect(commands.customerAnalytics).not.toHaveBeenCalled();
+  });
+
+  it("hides gross profit from below the owner tier even with full data", async () => {
+    // Manager holds the cost permissions but is not owner-tier: the mock sends profit, yet no KPI shows it.
+    vi.mocked(commands.reportSummary).mockImplementation(() =>
+      ok({ current: summary(1_000_000, 400_000), previous: summary(800_000, 500_000) }),
+    );
+    renderAs("Manager");
+    const board = await screen.findByRole("region", { name: "Today" });
+    expect(await within(board).findByText("Rs 10,000.00", { selector: "span" })).toBeInTheDocument();
+    expect(within(board).queryByText("Gross profit")).not.toBeInTheDocument();
+    expect(within(board).queryByText("-20.0% vs yesterday")).not.toBeInTheDocument();
   });
 
   it("does calendar arithmetic across months and years", () => {

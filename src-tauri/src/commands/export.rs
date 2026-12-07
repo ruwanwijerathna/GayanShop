@@ -1,6 +1,7 @@
 //! CSV export (doc §5: `DATA_EXPORT`, audited). Each kind also needs the permission that shows the same
 //! data on screen: orders, order lines and sales by product `REPORT_SALES`; customers `CUSTOMER_VIEW`;
-//! expenses `EXPENSE_MANAGE`; stock movements `REPORT_FINANCIAL`. Cost columns need `VIEW_COST`.
+//! expenses `EXPENSE_MANAGE`; stock movements `REPORT_FINANCIAL`. Cost columns need `VIEW_COST`, except the
+//! sales-by-product export's cost/gross-profit columns, which are owner-tier only (see `export::with_cost_for`).
 
 use std::path::PathBuf;
 
@@ -28,7 +29,12 @@ fn exporter(state: &AppState, kind: Option<ExportKind>) -> AppResult<(Actor, boo
     if let Some(perm) = also {
         require(&state.auth, state.clock.as_ref(), perm, "export", None)?;
     }
-    Ok((actor, session(state)?.perms.has(Perm::VIEW_COST)))
+    let s = session(state)?;
+    let with_cost = match kind {
+        Some(k) => export::with_cost_for(k, &s.role_name, s.perms),
+        None => false, // folder picker: no table built, so the flag is unused
+    };
+    Ok((actor, with_cost))
 }
 
 /// The native folder picker; `None` when the user cancels.

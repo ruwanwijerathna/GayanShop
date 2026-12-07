@@ -1,12 +1,14 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { useEffect } from "react";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { useSession } from "@/app/session";
 import {
   commands,
   type BatchDetail_Serialize as BatchDetail,
   type Batch_Serialize as Batch,
   type ProductSummary_Serialize as ProductSummary,
 } from "@/db/bindings";
-import { chooseOption, err, ok, renderWithProviders } from "@/test/render";
+import { chooseOption, err, ok, renderWithProviders, session } from "@/test/render";
 import { drawnJob, stickerLayout } from "@/test/labels";
 import { parseOptionalMoney, parseQty } from "./batchForm";
 import { BatchesScreen } from "./BatchesScreen";
@@ -156,8 +158,14 @@ const AUTO_PROFILE = {
   default_template_id: null,
 } as const;
 
-async function openDraft() {
-  renderWithProviders(<BatchesScreen />);
+async function openDraft(role = "Owner") {
+  // The batch P&L card is owner-tier only; everything else here is reachable with BATCH_MANAGE.
+  function Boot() {
+    const { setSession } = useSession();
+    useEffect(() => setSession(session({ role_name: role, permissions: ["BATCH_MANAGE"] })), [setSession]);
+    return <BatchesScreen />;
+  }
+  renderWithProviders(<Boot />);
   fireEvent.click(await screen.findByRole("button", { name: /Pettah 8 Nov/ }));
   return screen.findByRole("region", { name: /Pettah 8 Nov/ });
 }
@@ -359,6 +367,38 @@ describe("intake wizard and lifecycle", () => {
     fireEvent.click(within(detail).getByRole("button", { name: "Close batch" }));
     fireEvent.click(within(detail).getByRole("button", { name: "Yes, close" }));
     expect(await within(detail).findByText(/6 unit\(s\) are still on hand/)).toBeInTheDocument();
+  });
+
+  it("hides the P&L card below the owner tier, but keeps batch management", async () => {
+    const received = {
+      ...draft,
+      batch: batch({ status: "received", received_at: "2026-11-08T09:30:00.000Z", landed_cost: 210_000 }),
+      pnl: {
+        landed_cost: 210_000,
+        units_received: 10,
+        units_sold: 4,
+        units_remaining: 6,
+        revenue_net: 180_000,
+        cogs: 84_000,
+        written_off_qty: 0,
+        written_off_cost: 0,
+        allocation_variance: 0,
+        remaining_value_cost: 126_000,
+        remaining_value_retail: 270_000,
+        realised_profit: 96_000,
+        payback: -30_000,
+        projected_profit: 240_000,
+        sell_through_bp: 4_000,
+      },
+    };
+    vi.mocked(commands.getBatch).mockImplementation(() => ok(received));
+    // A Manager manages batches but is not owner-tier: the mock still carries `pnl`, yet no profit card shows.
+    const detail = await openDraft("Manager");
+    // Batch management stays reachable (its actions appear once the received batch loads)...
+    expect(await within(detail).findByRole("button", { name: "Close batch" })).toBeInTheDocument();
+    // ...but the profit card and its figures are gone.
+    expect(within(detail).queryByText("Did this batch make money?")).not.toBeInTheDocument();
+    expect(within(detail).queryByText("-Rs 300.00")).not.toBeInTheDocument();
   });
 
   it("adds a late item to a received batch", async () => {

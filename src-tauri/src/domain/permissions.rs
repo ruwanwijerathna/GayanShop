@@ -130,6 +130,26 @@ pub fn is_owner_tier(role_name: &str) -> bool {
     role_name == OWNER_ROLE || role_name == SUPPORT_ROLE
 }
 
+/// What a report viewer may see. Profit and cost-of-goods figures are owner-tier only (owner's decision,
+/// 2026-12-07): `Manager`/`Admin` keep `REPORT_FINANCIAL`+`VIEW_COST` but no longer see profit. Expense
+/// figures (operating expenses, stock write-offs) stay on the older financial gate, so "Sales/Bills/
+/// Discounts/Expenses" remain visible to whoever was permitted them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ReportAccess {
+    /// Owner-tier only: sale cost, COGS, allocation variance, gross/net profit and gross margin.
+    pub profit: bool,
+    /// `REPORT_FINANCIAL` + `VIEW_COST`: operating expenses and stock write-offs.
+    pub financial: bool,
+}
+
+/// The pure visibility decision for a role and its effective permissions (unit-tested across every role).
+pub fn report_access(role_name: &str, perms: PermMask) -> ReportAccess {
+    ReportAccess {
+        profit: is_owner_tier(role_name),
+        financial: perms.has(Perm::REPORT_FINANCIAL) && perms.has(Perm::VIEW_COST),
+    }
+}
+
 /// Owner-confirmed default matrix (§3.5). Cashier discount limit = 5% (owner rule).
 pub fn default_roles() -> Vec<RoleSeed> {
     use Perm::*;
@@ -303,6 +323,27 @@ mod tests {
             !Perm::USER_MANAGE.approvable() && !Perm::CUSTOMER_VIEW.approvable() && !Perm::BACKUP_CREATE.approvable()
         );
         assert!(Perm::VOID_ORDER.approvable() && Perm::ORDER_DISCOUNT.approvable());
+    }
+
+    #[test]
+    fn only_the_owner_tier_sees_profit_but_the_financial_gate_is_unchanged() {
+        let roles = default_roles();
+        let by = |name: &str| roles.iter().find(|r| r.name == name).expect("seeded role");
+        // The Owner's effective mask is everything regardless of its stored seed.
+        let owner_perms = PermMask::all();
+        let want = |name: &str, perms: PermMask, profit: bool, financial: bool| {
+            assert_eq!(report_access(name, perms), ReportAccess { profit, financial }, "{name}");
+        };
+        // Owner-tier: both. Owner's seed is replaced by the all-mask at runtime; Support already holds it.
+        want(OWNER_ROLE, owner_perms, true, true);
+        want(SUPPORT_ROLE, by(SUPPORT_ROLE).perms, true, true);
+        // Manager and Admin keep the financial gate (expenses) but never the profit gate.
+        want("Manager", by("Manager").perms, false, true);
+        want(ADMIN_ROLE, by(ADMIN_ROLE).perms, false, true);
+        // Everyone else sees neither.
+        want("Supervisor", by("Supervisor").perms, false, false);
+        want("Cashier", by("Cashier").perms, false, false);
+        want(EMPLOYEE_ROLE, by(EMPLOYEE_ROLE).perms, false, false);
     }
 
     #[test]

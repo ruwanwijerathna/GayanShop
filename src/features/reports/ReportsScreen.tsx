@@ -1,6 +1,7 @@
 // Reports (doc §5, REPORT_SALES): any §5.2 period, a counter filter and the previous equivalent period for
-// comparison. The §5.1 metrics (P&L lines need REPORT_FINANCIAL + VIEW_COST; Rust leaves them empty
-// otherwise), payments by method, sales by product / category, and voids by reason and approver.
+// comparison. The §5.1 metrics (profit/cost lines are owner-tier only; expense lines need REPORT_FINANCIAL +
+// VIEW_COST; Rust leaves either empty otherwise, and the UI also gates them with isOwnerTier), payments by
+// method, sales by product / category, and voids by reason and approver.
 // Charts (doc §1.4): sales trend with the previous period, revenue vs expenses, and payment methods.
 import {
   flexRender,
@@ -17,6 +18,7 @@ import { FileText, MoreVertical, Printer, Search } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
+import { useSession } from "@/app/session";
 import { Can } from "@/components/auth/Can";
 import { PaymentDonut } from "@/components/charts/PaymentDonut";
 import { RevenueExpenseBar } from "@/components/charts/RevenueExpenseBar";
@@ -67,6 +69,7 @@ import {
 import { translateError } from "@/i18n";
 import { playCue } from "@/lib/audio";
 import { formatMoney } from "@/lib/money";
+import { isOwnerTier } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
 import {
   CashVarianceSection,
@@ -98,6 +101,8 @@ type Line = {
   money: boolean;
   get: (s: FinancialSummary) => number | null;
   strong?: boolean;
+  /** A profit/cost-of-goods row: owner-tier only (the backend also leaves it empty otherwise). */
+  profit?: boolean;
 };
 
 const LINES: Line[] = [
@@ -106,10 +111,10 @@ const LINES: Line[] = [
   { key: "discounts", money: true, get: (s) => s.discounts },
   { key: "net_sales", money: true, get: (s) => s.net_sales, strong: true },
   { key: "avg_basket", money: true, get: (s) => s.avg_basket },
-  { key: "cogs", money: true, get: (s) => s.cogs },
-  { key: "gross_profit", money: true, get: (s) => s.gross_profit, strong: true },
+  { key: "cogs", money: true, get: (s) => s.cogs, profit: true },
+  { key: "gross_profit", money: true, get: (s) => s.gross_profit, strong: true, profit: true },
   { key: "operating_expenses", money: true, get: (s) => s.operating_expenses },
-  { key: "net_profit", money: true, get: (s) => s.net_profit, strong: true },
+  { key: "net_profit", money: true, get: (s) => s.net_profit, strong: true, profit: true },
 ];
 
 function ErrorText({ error }: { error: unknown }) {
@@ -127,9 +132,17 @@ function fmt(v: number | null, money: boolean): string {
   return money ? formatMoney(v) : String(v);
 }
 
-function Pnl({ current, previous }: { current: FinancialSummary; previous: FinancialSummary | null }) {
+function Pnl({
+  current,
+  previous,
+  ownerTier,
+}: {
+  current: FinancialSummary;
+  previous: FinancialSummary | null;
+  ownerTier: boolean;
+}) {
   const { t } = useTranslation("reports");
-  const lines = LINES.filter((l) => l.get(current) !== null);
+  const lines = LINES.filter((l) => (l.profit ? ownerTier : true) && l.get(current) !== null);
   return (
     <Table aria-label={t("pnl.title")}>
       <TableHeader className="bg-muted/40">
@@ -185,7 +198,7 @@ function Pnl({ current, previous }: { current: FinancialSummary; previous: Finan
             </TableRow>
           );
         })}
-        {current.gross_margin_bp !== null && (
+        {ownerTier && current.gross_margin_bp !== null && (
           <TableRow>
             <TableCell className="px-4 py-2.5">{t("metrics.gross_margin")}</TableCell>
             <TableCell className="px-4 py-2.5 text-right font-mono tabular-nums">
@@ -204,7 +217,15 @@ function Pnl({ current, previous }: { current: FinancialSummary; previous: Finan
   );
 }
 
-function SalesBy({ period, deviceId }: { period: Period; deviceId: string | null }) {
+function SalesBy({
+  period,
+  deviceId,
+  ownerTier,
+}: {
+  period: Period;
+  deviceId: string | null;
+  ownerTier: boolean;
+}) {
   "use no memo";
   const { t } = useTranslation("reports");
   const [dimension, setDimension] = useState<SalesDimension>("product");
@@ -214,7 +235,8 @@ function SalesBy({ period, deviceId }: { period: Period; deviceId: string | null
   const rowsQuery = useReportSalesBy(period, deviceId, dimension);
   const rows = rowsQuery.data ?? EMPTY_SALES_BY;
   const none = t(`salesBy.none.${dimension}`);
-  const hasCost = useMemo(() => rows.some((r) => r.cost !== null), [rows]);
+  // Profit column is owner-tier only (the backend also leaves `cost` empty otherwise).
+  const hasCost = useMemo(() => ownerTier && rows.some((r) => r.cost !== null), [ownerTier, rows]);
 
   const columns = useMemo<ColumnDef<SalesByRow>[]>(() => {
     const base: ColumnDef<SalesByRow>[] = [
@@ -501,6 +523,8 @@ function Charts({
 
 function Reports({ today }: { today: string }) {
   const { t } = useTranslation("reports");
+  const { session } = useSession();
+  const ownerTier = isOwnerTier(session);
   const [period, setPeriod] = useState<Period>(() => periodFor("day", today));
   const [deviceId, setDeviceId] = useState("");
   const [compare, setCompare] = useState(true);
@@ -637,68 +661,76 @@ function Reports({ today }: { today: string }) {
 
       <ErrorText error={summary.error} />
 
-      {s && (
-        <dl className="grid grid-cols-2 gap-4 xl:grid-cols-4">
-          {(
-            [
-              {
-                key: "net_sales",
-                value: s.current.net_sales,
-                prev: s.previous?.net_sales ?? null,
-                money: true,
-              },
-              {
-                key: "sales_count",
-                value: s.current.sales_count,
-                prev: s.previous?.sales_count ?? null,
-                money: false,
-              },
-              {
-                key: "avg_basket",
-                value: s.current.avg_basket,
-                prev: s.previous?.avg_basket ?? null,
-                money: true,
-              },
-              ...(s.current.gross_profit !== null
-                ? [
-                    {
-                      key: "gross_profit",
-                      value: s.current.gross_profit,
-                      prev: s.previous?.gross_profit ?? null,
-                      money: true,
-                    },
-                  ]
-                : []),
-            ] as const
-          ).map((kpi) => {
-            const pct = kpi.prev !== null ? changeBp(kpi.value, kpi.prev) : null;
-            return (
-              <div
-                key={kpi.key}
-                className="flex flex-col gap-1 rounded-xl border border-border bg-card p-4 shadow-sm"
-              >
-                <dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                  {t(`dashboard.kpis.${kpi.key}`)}
-                </dt>
-                <dd className="font-mono text-2xl font-semibold tabular-nums">
-                  {kpi.money ? formatMoney(kpi.value) : kpi.value}
-                </dd>
-                {pct !== null && (
-                  <dd
-                    className={cn(
-                      "font-mono text-xs font-medium",
-                      pct < 0 ? "text-destructive" : "text-success-foreground",
-                    )}
+      {s &&
+        (() => {
+          const kpis = [
+            {
+              key: "net_sales",
+              value: s.current.net_sales,
+              prev: s.previous?.net_sales ?? null,
+              money: true,
+            },
+            {
+              key: "sales_count",
+              value: s.current.sales_count,
+              prev: s.previous?.sales_count ?? null,
+              money: false,
+            },
+            {
+              key: "avg_basket",
+              value: s.current.avg_basket,
+              prev: s.previous?.avg_basket ?? null,
+              money: true,
+            },
+            // Gross profit is owner-tier only (the backend also leaves it empty otherwise).
+            ...(ownerTier && s.current.gross_profit !== null
+              ? [
+                  {
+                    key: "gross_profit",
+                    value: s.current.gross_profit,
+                    prev: s.previous?.gross_profit ?? null,
+                    money: true,
+                  },
+                ]
+              : []),
+          ] as const;
+          return (
+            <dl
+              className={cn(
+                "grid gap-4",
+                kpis.length === 4 ? "grid-cols-2 xl:grid-cols-4" : "grid-cols-1 sm:grid-cols-3",
+              )}
+            >
+              {kpis.map((kpi) => {
+                const pct = kpi.prev !== null ? changeBp(kpi.value, kpi.prev) : null;
+                return (
+                  <div
+                    key={kpi.key}
+                    className="flex flex-col gap-1 rounded-xl border border-border bg-card p-4 shadow-sm"
                   >
-                    {pct > 0 ? "+" : ""}
-                    {formatBp(pct)}
-                  </dd>
-                )}
-              </div>
-            );
-          })}
-        </dl>
-      )}
+                    <dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                      {t(`dashboard.kpis.${kpi.key}`)}
+                    </dt>
+                    <dd className="font-mono text-2xl font-semibold tabular-nums">
+                      {kpi.money ? formatMoney(kpi.value) : kpi.value}
+                    </dd>
+                    {pct !== null && (
+                      <dd
+                        className={cn(
+                          "font-mono text-xs font-medium",
+                          pct < 0 ? "text-destructive" : "text-success-foreground",
+                        )}
+                      >
+                        {pct > 0 ? "+" : ""}
+                        {formatBp(pct)}
+                      </dd>
+                    )}
+                  </div>
+                );
+              })}
+            </dl>
+          );
+        })()}
 
       {s && (
         <div className="grid gap-5 items-start xl:grid-cols-[1fr_24rem]">
@@ -727,12 +759,12 @@ function Reports({ today }: { today: string }) {
                 </div>
               </div>
               <div className="overflow-x-auto">
-                <Pnl current={s.current} previous={s.previous} />
+                <Pnl current={s.current} previous={s.previous} ownerTier={ownerTier} />
               </div>
-              {(s.current.cogs === null || (s.current.unknown_cost_net > 0 && s.current.cogs !== null)) && (
+              {/* Owner-tier always has cost data, so the only remaining note is the unknown-cost caveat. */}
+              {ownerTier && s.current.unknown_cost_net > 0 && s.current.cogs !== null && (
                 <div className="flex flex-col gap-1 border-t border-border/60 px-4 py-3 text-xs text-muted-foreground">
-                  {s.current.cogs === null && <p>{t("noCosts")}</p>}
-                  {s.current.unknown_cost_net > 0 && s.current.cogs !== null && <p>{t("unknownCostNote")}</p>}
+                  <p>{t("unknownCostNote")}</p>
                 </div>
               )}
             </Card>
@@ -768,7 +800,7 @@ function Reports({ today }: { today: string }) {
       {s && (
         <Charts period={period} deviceId={deviceId || null} compare={compare} payments={s.current.payments} />
       )}
-      <SalesBy period={period} deviceId={deviceId || null} />
+      <SalesBy period={period} deviceId={deviceId || null} ownerTier={ownerTier} />
       <Voids period={period} deviceId={deviceId || null} />
       <StaffPerformanceSection
         period={period}

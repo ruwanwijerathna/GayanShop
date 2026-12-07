@@ -1439,14 +1439,16 @@ export type ExportOutcome = {
 };
 
 /**
- *  The §5.1 metrics for one period. Cost-derived fields are `None` when the viewer may not see costs
- *  (`REPORT_FINANCIAL` + `VIEW_COST`; see [`FinancialSummary::without_costs`]).
+ *  The §5.1 metrics for one period. Profit/cost fields are `None` below the owner tier (see
+ *  [`FinancialSummary::without_profit`]); expense fields are `None` without `REPORT_FINANCIAL` + `VIEW_COST`
+ *  (see [`FinancialSummary::without_expenses`]).
  */
 export type FinancialSummary = FinancialSummary_Serialize | FinancialSummary_Deserialize;
 
 /**
- *  The §5.1 metrics for one period. Cost-derived fields are `None` when the viewer may not see costs
- *  (`REPORT_FINANCIAL` + `VIEW_COST`; see [`FinancialSummary::without_costs`]).
+ *  The §5.1 metrics for one period. Profit/cost fields are `None` below the owner tier (see
+ *  [`FinancialSummary::without_profit`]); expense fields are `None` without `REPORT_FINANCIAL` + `VIEW_COST`
+ *  (see [`FinancialSummary::without_expenses`]).
  */
 export type FinancialSummary_Deserialize = {
 	range: DateRange_Deserialize,
@@ -1481,8 +1483,9 @@ export type FinancialSummary_Deserialize = {
 };
 
 /**
- *  The §5.1 metrics for one period. Cost-derived fields are `None` when the viewer may not see costs
- *  (`REPORT_FINANCIAL` + `VIEW_COST`; see [`FinancialSummary::without_costs`]).
+ *  The §5.1 metrics for one period. Profit/cost fields are `None` below the owner tier (see
+ *  [`FinancialSummary::without_profit`]); expense fields are `None` without `REPORT_FINANCIAL` + `VIEW_COST`
+ *  (see [`FinancialSummary::without_expenses`]).
  */
 export type FinancialSummary_Serialize = {
 	range: DateRange_Serialize,

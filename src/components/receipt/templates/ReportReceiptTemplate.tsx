@@ -63,9 +63,13 @@ export function ReportReceiptTemplate({ data, logo, logoDataUrl, storeName }: Re
           <Line label="Discounts" value={formatMoney(data.current.discounts)} />
           <Line label="Net sales" value={formatMoney(data.current.net_sales)} bold />
           <Line label="Average bill" value={formatMoney(data.current.avg_basket)} />
-          {data.current.cogs !== null && (
+          {/* Profit/cost lines are owner-tier (Rust leaves them null otherwise); Expenses is independent, so
+              a viewer permitted expenses but not profit still sees it. */}
+          {(data.current.cogs !== null || data.current.operating_expenses !== null) && (
             <div className="mt-1 flex flex-col gap-1 border-t border-dashed border-black/80 pt-1">
-              <Line label="Item cost" value={formatMoney(data.current.cogs)} />
+              {data.current.cogs !== null && (
+                <Line label="Item cost" value={formatMoney(data.current.cogs)} />
+              )}
               {data.current.gross_profit !== null && (
                 <Line label="Gross profit" value={formatMoney(data.current.gross_profit)} bold />
               )}

@@ -1,7 +1,8 @@
 // Back-office dashboard (doc §1.4, REPORT_SALES): today's key figures against yesterday, the last 30 days
 // against the 30 before, today's payment methods, and — with CUSTOMER_VIEW — this month's top customers.
-// Everything is pre-aggregated in Rust; costs only appear with the cost permissions.
+// Everything is pre-aggregated in Rust; the gross-profit KPI appears only for the owner tier (Owner/Support).
 import { useTranslation } from "react-i18next";
+import { useSession } from "@/app/session";
 import { Can } from "@/components/auth/Can";
 import { PaymentDonut } from "@/components/charts/PaymentDonut";
 import { SalesTrendArea } from "@/components/charts/SalesTrendArea";
@@ -10,6 +11,7 @@ import { percentBp } from "@/components/charts/format";
 import type { FinancialSummary_Serialize as FinancialSummary, Period } from "@/db/bindings";
 import { useBusinessToday, useCustomerAnalytics, useReportSummary, useReportTrend } from "@/db/hooks";
 import { formatMoney } from "@/lib/money";
+import { isOwnerTier } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
 
 /** `YYYY-MM-DD` ± n days (UTC arithmetic on a calendar date: no time zone involved). */
@@ -80,6 +82,9 @@ function TopCustomersThisMonth({ month }: { month: Period }) {
 
 function Board({ today }: { today: string }) {
   const { t } = useTranslation("reports");
+  const { session } = useSession();
+  // Gross profit is owner-tier only (the backend also leaves it empty otherwise).
+  const kpis = isOwnerTier(session) ? KPIS : KPIS.filter((k) => k.key !== "gross_profit");
   const day: Period = { kind: "day", date: today };
   const last30: Period = { kind: "custom", from: addDays(today, -29), to: today };
   const month: Period = {
@@ -100,8 +105,10 @@ function Board({ today }: { today: string }) {
       </div>
 
       {s && (
-        <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
-          {KPIS.map((k) => (
+        <div
+          className={cn("grid grid-cols-2 gap-4", kpis.length === 4 ? "xl:grid-cols-4" : "sm:grid-cols-3")}
+        >
+          {kpis.map((k) => (
             <KpiCard key={k.key} kpi={k} current={s.current} previous={s.previous} />
           ))}
         </div>

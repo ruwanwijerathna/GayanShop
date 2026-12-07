@@ -72,8 +72,9 @@ pub struct MethodTotal {
     pub count: i64,
 }
 
-/// The §5.1 metrics for one period. Cost-derived fields are `None` when the viewer may not see costs
-/// (`REPORT_FINANCIAL` + `VIEW_COST`; see [`FinancialSummary::without_costs`]).
+/// The §5.1 metrics for one period. Profit/cost fields are `None` below the owner tier (see
+/// [`FinancialSummary::without_profit`]); expense fields are `None` without `REPORT_FINANCIAL` + `VIEW_COST`
+/// (see [`FinancialSummary::without_expenses`]).
 #[derive(Debug, Clone, Serialize, Type, PartialEq, Eq)]
 pub struct FinancialSummary {
     pub range: DateRange,
@@ -128,17 +129,36 @@ pub struct FinancialSummary {
 }
 
 impl FinancialSummary {
-    /// Sales-only view for `REPORT_SALES` without costs (doc §5 report permissions).
-    pub fn without_costs(mut self) -> Self {
+    /// Drop every profit and cost-of-goods figure. Owner-tier only (owner's decision, 2026-12-07): a viewer
+    /// below the owner tier never sees sale cost, COGS, allocation variance, gross/net profit or gross margin.
+    pub fn without_profit(mut self) -> Self {
         self.sales_cost = None;
         self.allocation_variance = None;
         self.cogs = None;
         self.gross_profit = None;
         self.gross_margin_bp = None;
-        self.stock_write_offs = None;
-        self.operating_expenses = None;
         self.net_profit = None;
         self
+    }
+
+    /// Drop the expense figures (operating expenses, stock write-offs), shown only with `REPORT_FINANCIAL`
+    /// and `VIEW_COST`.
+    pub fn without_expenses(mut self) -> Self {
+        self.stock_write_offs = None;
+        self.operating_expenses = None;
+        self
+    }
+
+    /// Sales-only view: neither profit/cost nor expenses (a `REPORT_SALES`-only viewer).
+    pub fn without_costs(self) -> Self {
+        self.without_profit().without_expenses()
+    }
+
+    /// Apply a viewer's [`ReportAccess`]: drop profit/cost below the owner tier, drop expenses without the
+    /// financial gate. The commands call this, so the exact field visibility per role is unit-tested.
+    pub fn masked(self, access: crate::domain::permissions::ReportAccess) -> Self {
+        let s = if access.profit { self } else { self.without_profit() };
+        if access.financial { s } else { s.without_expenses() }
     }
 }
 

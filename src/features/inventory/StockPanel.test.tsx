@@ -15,15 +15,18 @@ vi.mock("@/db/bindings", () => ({
   },
 }));
 
-function As({ perms, children }: { perms: Perm[]; children: ReactNode }) {
+function As({ perms, role, children }: { perms: Perm[]; role?: string; children: ReactNode }) {
   const { setSession } = useSession();
-  useEffect(() => setSession(session({ permissions: perms })), [setSession, perms]);
+  useEffect(
+    () => setSession(session({ permissions: perms, role_name: role ?? "Cashier" })),
+    [setSession, perms, role],
+  );
   return <>{children}</>;
 }
 
-function renderAs(perms: Perm[] = ["REPORT_FINANCIAL"]) {
+function renderAs(perms: Perm[] = ["REPORT_FINANCIAL"], role?: string) {
   renderWithProviders(
-    <As perms={perms}>
+    <As perms={perms} role={role}>
       <StockPanel sections={ALL} label="Stock" />
     </As>,
   );
@@ -72,8 +75,8 @@ describe("StockPanel", () => {
     expect(screen.getByRole("button", { name: "Now" })).toBeDisabled();
   });
 
-  it("shows the potential margin and totals by category", async () => {
-    renderAs();
+  it("shows an owner-tier viewer the potential margin and totals by category", async () => {
+    renderAs(["REPORT_FINANCIAL"], "Owner");
     // Retail 2,200.00 − cost 1,250.00 = 950.00, which is 43.1% of retail.
     expect(await screen.findByTestId("potential-margin")).toHaveTextContent("Rs 950.00");
     expect(screen.getByText("43.1% of today's prices, if all of it sells")).toBeInTheDocument();
@@ -84,6 +87,18 @@ describe("StockPanel", () => {
     expect(total).toHaveTextContent("Rs 2,200.00");
   });
 
+  it("hides the potential margin from below the owner tier, keeping the rest of the valuation", async () => {
+    // A Manager holds the cost permissions yet is not owner-tier: no margin (profit), but the valuation stays.
+    renderAs(["REPORT_FINANCIAL", "VIEW_COST"], "Manager");
+    expect(await screen.findByTestId("value-at-cost")).toHaveTextContent("Rs 1,250.00");
+    expect(screen.queryByTestId("potential-margin")).not.toBeInTheDocument();
+  });
+
+  it("shows a Support viewer the potential margin", async () => {
+    renderAs(["REPORT_FINANCIAL"], "Support");
+    expect(await screen.findByTestId("potential-margin")).toHaveTextContent("Rs 950.00");
+  });
+
   it("lists oversold layers", async () => {
     renderAs();
     openTab(await screen.findByRole("tab", { name: /Oversold/ }));
@@ -91,11 +106,11 @@ describe("StockPanel", () => {
     if (row) expect(within(row).getByText("-2")).toBeInTheDocument();
   });
 
-  it("shows everyone the full valuation, but oversold layers only with financial reports", async () => {
+  it("shows everyone the valuation figures, but not the margin or oversold layers", async () => {
     renderAs(["SALE_CREATE"]);
-    // The exact figures the command returns: no masking on the way.
+    // Units, at-cost and at-retail are open to all; only the derived margin (profit) and oversold are gated.
     expect(await screen.findByTestId("value-at-cost")).toHaveTextContent("Rs 1,250.00");
-    expect(screen.getByTestId("potential-margin")).toHaveTextContent("Rs 950.00");
+    expect(screen.queryByTestId("potential-margin")).not.toBeInTheDocument();
     expect(screen.queryByRole("tab")).not.toBeInTheDocument();
     expect(commands.oversoldLayers).not.toHaveBeenCalled();
   });

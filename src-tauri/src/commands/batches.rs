@@ -3,13 +3,13 @@
 
 use tauri::{AppHandle, State};
 
-use super::{emit_changed, store_id, write_ctx};
+use super::{emit_changed, session, store_id, write_ctx};
 use crate::auth::guard::{Actor, require};
 use crate::db::repo::batches::{
     self, AdHocPurchase, AllocationPreview, Batch, BatchDetail, BatchInput, BatchItemInput, LateItemInput,
 };
 use crate::db::repo::stock::{self, LayerStock};
-use crate::domain::permissions::Perm;
+use crate::domain::permissions::{Perm, is_owner_tier};
 use crate::error::AppResult;
 use crate::state::AppState;
 
@@ -17,6 +17,17 @@ const STOCK_TABLES: [&str; 5] = ["batches", "batch_items", "stock_movements", "p
 
 fn batch_manager(state: &AppState) -> AppResult<Actor> {
     require(&state.auth, state.clock.as_ref(), Perm::BATCH_MANAGE, "batches", None)
+}
+
+/// Hide the batch profit-and-loss card from anyone below the owner tier (owner's decision, 2026-12-07): the
+/// `BatchPnl` is a pure profit/margin readout ("did this batch make money?"), and partial masking would leak
+/// it (profit = revenue − cost). Batch management (units, allocation, cost at intake) is unaffected, and
+/// batch sell-through units stay available on the sales report (`report_batch_sell_through`).
+fn mask_pnl(state: &AppState, mut detail: BatchDetail) -> AppResult<BatchDetail> {
+    if !is_owner_tier(&session(state)?.role_name) {
+        detail.pnl = None;
+    }
+    Ok(detail)
 }
 
 #[tauri::command]
@@ -30,7 +41,7 @@ pub async fn list_batches(state: State<'_, AppState>) -> AppResult<Vec<Batch>> {
 #[specta::specta]
 pub async fn get_batch(state: State<'_, AppState>, id: String) -> AppResult<BatchDetail> {
     batch_manager(&state)?;
-    batches::detail(&state.db.pool, &store_id(&state)?, &id).await
+    mask_pnl(&state, batches::detail(&state.db.pool, &store_id(&state)?, &id).await?)
 }
 
 #[tauri::command]
@@ -39,7 +50,7 @@ pub async fn create_batch(app: AppHandle, state: State<'_, AppState>, input: Bat
     let actor = batch_manager(&state)?;
     let created = batches::create(&state.db, &write_ctx(&state)?, &actor, &input).await?;
     emit_changed(&app, &["batches", "audit_logs"]);
-    Ok(created)
+    mask_pnl(&state, created)
 }
 
 #[tauri::command]
@@ -53,7 +64,7 @@ pub async fn update_batch(
     batch_manager(&state)?;
     let updated = batches::update(&state.db, &write_ctx(&state)?, &id, &input).await?;
     emit_changed(&app, &["batches"]);
-    Ok(updated)
+    mask_pnl(&state, updated)
 }
 
 #[tauri::command]
@@ -67,7 +78,7 @@ pub async fn set_batch_item(
     batch_manager(&state)?;
     let detail = batches::set_item(&state.db, &write_ctx(&state)?, &batch_id, &input).await?;
     emit_changed(&app, &["batches", "batch_items"]);
-    Ok(detail)
+    mask_pnl(&state, detail)
 }
 
 #[tauri::command]
@@ -81,7 +92,7 @@ pub async fn remove_batch_item(
     batch_manager(&state)?;
     let detail = batches::remove_item(&state.db, &write_ctx(&state)?, &batch_id, &item_id).await?;
     emit_changed(&app, &["batches", "batch_items"]);
-    Ok(detail)
+    mask_pnl(&state, detail)
 }
 
 /// Receive a draft: costs lock and stock arrives (one transaction).
@@ -91,7 +102,7 @@ pub async fn receive_batch(app: AppHandle, state: State<'_, AppState>, id: Strin
     let actor = batch_manager(&state)?;
     let detail = batches::receive(&state.db, &write_ctx(&state)?, &actor, &id).await?;
     emit_changed(&app, &STOCK_TABLES);
-    Ok(detail)
+    mask_pnl(&state, detail)
 }
 
 /// What "Receive" would fix right now: each layer's cost and the variance (the wizard shows it live).
@@ -109,7 +120,7 @@ pub async fn reopen_batch(app: AppHandle, state: State<'_, AppState>, id: String
     let actor = batch_manager(&state)?;
     let detail = batches::reopen(&state.db, &write_ctx(&state)?, &actor, &id).await?;
     emit_changed(&app, &STOCK_TABLES);
-    Ok(detail)
+    mask_pnl(&state, detail)
 }
 
 /// A product forgotten at intake, at unit cost 0 (audited `BATCH_LATE_ITEM`).
@@ -124,7 +135,7 @@ pub async fn add_late_batch_item(
     let actor = batch_manager(&state)?;
     let detail = batches::add_late_item(&state.db, &write_ctx(&state)?, &actor, &batch_id, &input).await?;
     emit_changed(&app, &STOCK_TABLES);
-    Ok(detail)
+    mask_pnl(&state, detail)
 }
 
 /// Close an empty batch: read-only afterwards, final P&L (audited `BATCH_CLOSE`).
@@ -134,7 +145,7 @@ pub async fn close_batch(app: AppHandle, state: State<'_, AppState>, id: String)
     let actor = batch_manager(&state)?;
     let detail = batches::close(&state.db, &write_ctx(&state)?, &actor, &id).await?;
     emit_changed(&app, &STOCK_TABLES);
-    Ok(detail)
+    mask_pnl(&state, detail)
 }
 
 /// Buy and receive one item in one step.
@@ -148,7 +159,7 @@ pub async fn ad_hoc_purchase(
     let actor = batch_manager(&state)?;
     let detail = batches::ad_hoc_purchase(&state.db, &write_ctx(&state)?, &actor, &input).await?;
     emit_changed(&app, &STOCK_TABLES);
-    Ok(detail)
+    mask_pnl(&state, detail)
 }
 
 /// A product's cost layers in FIFO order, with stock on hand per layer.

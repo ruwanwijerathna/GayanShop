@@ -18,8 +18,10 @@ import type {
 import { CommandError } from "@/db/client";
 import { useBatch, useBatches, useReceiveBatch, useRemoveBatchItem, useSetBatchItem } from "@/db/hooks";
 import { translateError } from "@/i18n";
+import { useSession } from "@/app/session";
 import { playCue } from "@/lib/audio";
 import { formatMoney, parseMajor } from "@/lib/money";
+import { isOwnerTier } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
 import { useAutoPrintLabels } from "@/components/labels/useAutoPrintLabels";
 import { PrintLabelsDialog } from "@/components/labels/PrintLabelsDialog";
@@ -140,6 +142,9 @@ function AddItemForm({ batchId, method }: { batchId: string; method: AllocationM
 }
 
 function Detail({ detail }: { detail: BatchDetail }) {
+  const { session } = useSession();
+  // The batch P&L is a pure profit readout: owner-tier only (the backend also omits `pnl` otherwise).
+  const showPnl = isOwnerTier(session);
   const { t, i18n } = useTranslation(["batches", "common"]);
   const receive = useReceiveBatch();
   const autoPrint = useAutoPrintLabels();
@@ -258,7 +263,7 @@ function Detail({ detail }: { detail: BatchDetail }) {
           <HeaderStep key={`${batch.id}:${batch.version}`} batch={batch} />
         </Step>
       )}
-      {!draft && detail.pnl && <PnlCard pnl={detail.pnl} />}
+      {!draft && showPnl && detail.pnl && <PnlCard pnl={detail.pnl} />}
       {draft && (
         <Step n={2} title={t("wizard.items")}>
           <AddItemForm batchId={batch.id} method={batch.allocation_method} />

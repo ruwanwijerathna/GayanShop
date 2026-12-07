@@ -340,3 +340,18 @@ async fn order_history_pages_newest_first_with_filters() {
     let other = OrderFilter { device_id: Some("another-counter".into()), ..all.clone() };
     assert!(orders::history(pool, &t.s.store_id, &cal(), &other, None, 50).await.unwrap().rows.is_empty());
 }
+
+#[test]
+fn sales_by_product_cost_columns_are_owner_tier_only() {
+    use gayanshop_lib::domain::permissions::{Perm, PermMask};
+    let view_cost = PermMask::of(&[Perm::VIEW_COST]);
+    // Sales-by-product carries a gross-profit column, so it is owner-tier only even with VIEW_COST.
+    assert!(export::with_cost_for(ExportKind::SalesByProduct, "Owner", view_cost));
+    assert!(export::with_cost_for(ExportKind::SalesByProduct, "Support", PermMask::EMPTY));
+    assert!(!export::with_cost_for(ExportKind::SalesByProduct, "Manager", view_cost));
+    assert!(!export::with_cost_for(ExportKind::SalesByProduct, "Admin", view_cost));
+    // Every other export keeps raw cost columns on VIEW_COST, unchanged.
+    assert!(export::with_cost_for(ExportKind::Orders, "Manager", view_cost));
+    assert!(!export::with_cost_for(ExportKind::Orders, "Manager", PermMask::EMPTY));
+    assert!(export::with_cost_for(ExportKind::StockMovements, "Cashier", view_cost));
+}
