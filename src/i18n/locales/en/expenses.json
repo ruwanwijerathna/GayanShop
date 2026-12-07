@@ -1,14 +1,31 @@
 {
   "title": "Expenses",
+  "subtitle": "The shop's running costs. They come off Net Profit in Reports → Profit & Loss.",
   "add": "Add expense",
   "edit": "Edit expense",
-  "notBatches": "Running costs only. Stock bought in batches goes through Batches, never here.",
+  "notStock": "Running costs only, such as rent, bills and wages. Stock bought for sale goes in through Products & Stock, never here.",
   "recorded": "Expense recorded.",
   "saved": "Expense saved.",
   "empty": "No expenses in this period.",
+  "noMatch": "No expenses match your search.",
+  "search": "Search category, payee or note",
+  "moreActions": "More actions",
   "allCategories": "All categories",
   "drawer": "Cash from the drawer",
-  "lockedHint": "Paid from the drawer: the amount, date and method are fixed. Delete it while the shift is still open to put the cash back.",
+  "lockedHint": "Paid from the drawer: the amount, date and method are fixed. The Owner can delete it while the shift is still open to put the cash back.",
+  "kpi": {
+    "title": "Summary",
+    "total": "Total expenses",
+    "totalHint": "Subtracted in Profit & Loss",
+    "count": "Expenses",
+    "top": "Top category",
+    "fromDrawer": "Paid from the drawer"
+  },
+  "columns": {
+    "description": "Description",
+    "amount": "Amount",
+    "actions": "Actions"
+  },
   "fields": {
     "category": "Category",
     "amount": "Amount (Rs)",
@@ -30,21 +47,23 @@
     "title": "Delete expense",
     "plain": "The expense is removed from the reports.",
     "drawer": "The cash goes back into the drawer: a pay-in of the same amount is recorded in this shift.",
+    "ownerOnly": "This was paid from the drawer, so deleting it puts cash back in the drawer. Only the Owner can do that.",
     "confirm": "Delete",
     "done": "Expense deleted."
   },
-  "totals": {
-    "title": "Totals",
-    "total": "Total",
-    "fromDrawer": "From the drawer"
-  },
   "categories": {
-    "title": "Categories",
+    "title": "Expense Categories",
+    "subtitle": "Rename or retire categories. A retired category takes no new expenses; past expenses keep it.",
     "name": "Category name",
     "add": "New category",
     "addButton": "Add",
+    "added": "Category added.",
+    "saved": "Category saved.",
     "retire": "Retire",
     "restore": "Restore",
+    "retired": "Category retired.",
+    "restored": "Category restored.",
+    "inactive": "Retired",
     "used_one": "{{count}} expense",
     "used_other": "{{count}} expenses"
   }

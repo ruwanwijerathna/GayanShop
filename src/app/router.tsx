@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import type { Perm } from "@/db/bindings";
 import {
   Navigate,
   createHashHistory,
@@ -14,6 +15,7 @@ import { HomePage } from "./HomePage";
 import { PosScreen } from "@/features/pos/PosScreen";
 import { QuickSalesScreen } from "@/features/quick-sales/QuickSalesScreen";
 import { CustomersScreen } from "@/features/customers/CustomersScreen";
+import { ExpensesScreen } from "@/features/expenses/ExpensesScreen";
 import { OrdersScreen } from "@/features/orders/OrdersScreen";
 import { ReportsScreen } from "@/features/reports/ReportsScreen";
 import { StaffScreen } from "@/features/staff/StaffScreen";
@@ -21,7 +23,7 @@ import { AppShell } from "./AppShell";
 import { ProductsStockPage } from "./ProductsStockPage";
 import { SettingsPage } from "./SettingsPage";
 import { useSession } from "./session";
-import { isOwner, landingPath } from "@/lib/permissions";
+import { hasPerm, isOwner, landingPath } from "@/lib/permissions";
 
 // Hash history: the app is served from Tauri's asset protocol, so routes must not depend on a server.
 const rootRoute = createRootRoute({ component: AppShell });
@@ -31,6 +33,13 @@ const rootRoute = createRootRoute({ component: AppShell });
 function OwnerOnly({ children }: { children: ReactNode }) {
   const { session } = useSession();
   if (!isOwner(session)) return <Navigate to={landingPath(session)} replace />;
+  return children;
+}
+
+/** A page for holders of `perm` (Rust refuses its commands to anyone else); others go to where they start. */
+function RequirePerm({ perm, children }: { perm: Perm; children: ReactNode }) {
+  const { session } = useSession();
+  if (!hasPerm(session, perm)) return <Navigate to={landingPath(session)} replace />;
   return children;
 }
 
@@ -104,10 +113,11 @@ export const customersRoute = createRoute({
 export const expensesRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/expenses",
-  // Expenses feature is retired; redirect to Reports.
-  beforeLoad: () => {
-    throw redirect({ to: "/reports" });
-  },
+  component: () => (
+    <RequirePerm perm="EXPENSE_MANAGE">
+      <ExpensesScreen />
+    </RequirePerm>
+  ),
 });
 
 export const reportsRoute = createRoute({

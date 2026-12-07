@@ -7,6 +7,7 @@ import {
   Lock,
   Package,
   PanelLeft,
+  Receipt,
   ScrollText,
   Settings2,
   ShoppingCart,
@@ -55,6 +56,7 @@ type NavTo =
   | "/products"
   | "/quick-sales"
   | "/reports"
+  | "/expenses"
   | "/staff"
   | "/settings";
 
@@ -96,6 +98,7 @@ const GROUPS: NavGroup[] = [
     label: "nav.groupManagement",
     items: [
       { to: "/reports", label: "nav.reports", Icon: BarChart3, perm: ["REPORT_SALES"] },
+      { to: "/expenses", label: "nav.expenses", Icon: Receipt, perm: ["EXPENSE_MANAGE"] },
       { to: "/staff", label: "nav.staff", Icon: Users, perm: ["USER_MANAGE"] },
     ],
   },

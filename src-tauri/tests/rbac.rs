@@ -157,6 +157,24 @@ async fn owner_only_actions_refuse_every_other_role_even_with_the_permission_or_
 }
 
 #[tokio::test]
+async fn a_manager_keeps_expenses_but_not_the_drawer_leg_of_one() {
+    let f = fixture().await;
+    let hash = f.auth.hasher.hash("4444").unwrap();
+    exec(f.t.pool(), &format!(
+        "INSERT INTO staff (id, store_id, display_name, role_id, pin_hash, ui_language, is_active, created_at, updated_at, updated_by_device) VALUES ('mgr', 's', 'mgr', 'Manager', '{hash}', 'si', 1, {META})"
+    )).await;
+    login(&f.t.db, &f.auth, &f.clock, &f.dev, "mgr", "4444").await.unwrap();
+    // `commands::expenses`: EXPENSE_MANAGE for the page, and the Owner's CASH_PAY_IN_OUT for a drawer-paid expense
+    // (or deleting one): the Manager's role holds both, yet the drawer stays the Owner's.
+    assert!(require(&f.auth, &f.clock, Perm::EXPENSE_MANAGE, "expenses", None).is_ok());
+    assert!(require(&f.auth, &f.clock, Perm::CASH_PAY_IN_OUT, "cash_drawer", None).is_ok());
+    assert_eq!(
+        require_owner(&f.auth, &f.clock, Perm::CASH_PAY_IN_OUT, "cash_drawer"),
+        Err(AppError::Forbidden { perm: Perm::CASH_PAY_IN_OUT })
+    );
+}
+
+#[tokio::test]
 async fn supervisor_approval_works_exactly_once_for_its_target() {
     let f = fixture().await;
     login(&f.t.db, &f.auth, &f.clock, &f.dev, "cashier", "1111").await.unwrap();

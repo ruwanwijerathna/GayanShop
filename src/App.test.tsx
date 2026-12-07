@@ -30,6 +30,17 @@ vi.mock("@/db/bindings", () => ({
     listProducts: vi.fn(() => ok([])),
     listCategories: vi.fn(() => ok([])),
     currentCashSession: vi.fn(() => ok(null)),
+    businessToday: vi.fn(() => ok("2026-11-08")),
+    expenseCategories: vi.fn(() => ok([])),
+    expenseList: vi.fn(() =>
+      ok({
+        range: { from: "2026-11-01", to: "2026-11-30" },
+        rows: [],
+        by_category: [],
+        total: 0,
+        from_drawer: 0,
+      }),
+    ),
   },
 }));
 
@@ -164,6 +175,21 @@ describe("App routing", () => {
     await waitFor(() => expect(window.location.hash).toBe("#/products"));
   });
 
+  it("opens Expenses for a Manager, and sends anyone without EXPENSE_MANAGE to where they start", async () => {
+    window.location.hash = "#/expenses";
+    loggedIn({ staff_id: "mgr", role_name: "Manager", permissions: ["SALE_CREATE", "EXPENSE_MANAGE"] });
+    const first = renderWithProviders(<App />);
+    expect(await screen.findByRole("heading", { name: "Expenses" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Expenses" })).toHaveAttribute("data-active", "true");
+    expect(window.location.hash).toBe("#/expenses");
+    first.unmount();
+    window.location.hash = "#/expenses";
+    loggedIn();
+    renderWithProviders(<App />);
+    await waitFor(() => expect(window.location.hash).toBe("#/pos"));
+    expect(commands.expenseList).toHaveBeenCalledTimes(1);
+  });
+
   it("lets the owner open Cash", async () => {
     window.location.hash = "#/cash";
     loggedIn({ staff_id: "owner", role_name: "Owner", permissions: ["CASH_SESSION_MANAGE"] });
@@ -254,7 +280,7 @@ describe("App sidebar", () => {
     const groups: [string, string[]][] = [
       ["Sales & Counter", ["Counter", "POS Terminal", "Bills", "Cash", "Customers"]],
       ["Catalog & Stock", ["Products & Stock", "Unlisted Items"]],
-      ["Management & Reports", ["Reports", "Staff"]],
+      ["Management & Reports", ["Reports", "Expenses", "Staff"]],
     ];
     for (const [label, links] of groups) {
       const heading = await screen.findByText(label);
@@ -284,6 +310,7 @@ describe("App sidebar", () => {
       "Bills",
       "Customers",
       "Reports",
+      "Expenses",
       "Audit log",
       "Staff",
       "Settings",
