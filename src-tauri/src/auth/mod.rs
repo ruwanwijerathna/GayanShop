@@ -207,6 +207,10 @@ pub async fn logout(db: &Db, auth: &Auth, clock: &dyn Clock, dev: &DeviceCtx) ->
             }],
         )
         .await?;
+        // Explicit lock/logout discards the in-progress (`__current__`) cart so the next staff member who
+        // signs in on this counter is never offered the previous user's unfinished sale for recovery. An
+        // idle auto-lock does not call this, so a crash-recovery snapshot still survives an unattended timeout.
+        crate::db::repo::held_carts::discard_current(db).await?;
     }
     Ok(())
 }

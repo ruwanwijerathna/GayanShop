@@ -208,6 +208,36 @@ async fn support_is_owner_tier_but_admin_and_employee_are_not() {
 }
 
 #[tokio::test]
+async fn an_explicit_logout_discards_the_in_progress_cart() {
+    let f = fixture().await;
+    // A crash-recovery cart in progress, plus a parked (held) sale.
+    exec(
+        f.t.pool(),
+        "INSERT INTO held_carts (id, label, payload, created_at, updated_at) VALUES ('__current__', NULL, '{\"lines\":[]}', '2026-11-08T04:00:00Z', '2026-11-08T04:00:00Z')",
+    )
+    .await;
+    exec(
+        f.t.pool(),
+        "INSERT INTO held_carts (id, label, payload, created_at, updated_at) VALUES ('parked-1', 'Mr Perera', '{\"lines\":[]}', '2026-11-08T04:00:00Z', '2026-11-08T04:00:00Z')",
+    )
+    .await;
+
+    login(&f.t.db, &f.auth, &f.clock, &f.dev, "cashier", "1111").await.unwrap();
+    logout(&f.t.db, &f.auth, &f.clock, &f.dev).await.unwrap();
+
+    assert_eq!(
+        scalar_i64(f.t.pool(), "SELECT COUNT(*) FROM held_carts WHERE id = '__current__'").await,
+        0,
+        "the in-progress cart is cleared so the next user can't recover it"
+    );
+    assert_eq!(
+        scalar_i64(f.t.pool(), "SELECT COUNT(*) FROM held_carts WHERE id = 'parked-1'").await,
+        1,
+        "a deliberately parked (held) sale is left alone"
+    );
+}
+
+#[tokio::test]
 async fn supervisor_approval_works_exactly_once_for_its_target() {
     let f = fixture().await;
     login(&f.t.db, &f.auth, &f.clock, &f.dev, "cashier", "1111").await.unwrap();
