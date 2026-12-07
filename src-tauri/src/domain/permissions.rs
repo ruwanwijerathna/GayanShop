@@ -114,6 +114,21 @@ pub struct RoleSeed {
 }
 
 pub const OWNER_ROLE: &str = "Owner";
+/// Full Owner-level access for support and troubleshooting. Visible in Staff, created and disabled by the
+/// Owner, every action audited (owner's decision, 2026-12-07). Owner-tier, so it reaches the Owner-only
+/// pages, but it is not THE Owner: the owner invariant and handing out owner-tier roles stay the Owner's.
+pub const SUPPORT_ROLE: &str = "Support";
+/// Full operational and management access, the same as Manager. Not owner-tier.
+pub const ADMIN_ROLE: &str = "Admin";
+/// A general shop helper: can sell and be listed as the salesperson, with no management or financial powers.
+pub const EMPLOYEE_ROLE: &str = "Employee";
+
+/// Owner-tier roles reach the Owner-only pages (the counter dashboard, Cash, the Logs). The Owner and the
+/// owner-created Support role. No custom role can take these names (there is no create/rename-role command,
+/// and role names are unique per store), so matching by name is safe. Mirrors `isOwnerTier` in the UI.
+pub fn is_owner_tier(role_name: &str) -> bool {
+    role_name == OWNER_ROLE || role_name == SUPPORT_ROLE
+}
 
 /// Owner-confirmed default matrix (§3.5). Cashier discount limit = 5% (owner rule).
 pub fn default_roles() -> Vec<RoleSeed> {
@@ -153,7 +168,16 @@ pub fn default_roles() -> Vec<RoleSeed> {
         CUSTOMER_VIEW,
         BACKUP_CREATE,
     ]);
+    // A shop helper: sell and be a salesperson, nothing more.
+    let employee = vec![SALE_CREATE, QUICK_SALE];
     vec![
+        RoleSeed {
+            name: EMPLOYEE_ROLE,
+            perms: PermMask::of(&employee),
+            max_discount_bp: 0,
+            max_override_bp: 0,
+            min_pin_len: 4,
+        },
         RoleSeed {
             name: "Cashier",
             perms: PermMask::of(&cashier),
@@ -173,6 +197,22 @@ pub fn default_roles() -> Vec<RoleSeed> {
             perms: PermMask::of(&manager),
             max_discount_bp: 5_000,
             max_override_bp: 5_000,
+            min_pin_len: 6,
+        },
+        // Admin mirrors Manager exactly (a differently named management role).
+        RoleSeed {
+            name: ADMIN_ROLE,
+            perms: PermMask::of(&manager),
+            max_discount_bp: 5_000,
+            max_override_bp: 5_000,
+            min_pin_len: 6,
+        },
+        // Support holds every permission and is owner-tier, so it can troubleshoot every screen.
+        RoleSeed {
+            name: SUPPORT_ROLE,
+            perms: PermMask::all(),
+            max_discount_bp: 10_000,
+            max_override_bp: 10_000,
             min_pin_len: 6,
         },
         RoleSeed {
@@ -227,7 +267,22 @@ mod tests {
     #[test]
     fn default_matrix_matches_owner_rules() {
         let roles = default_roles();
-        let [cashier, supervisor, manager, owner] = [&roles[0], &roles[1], &roles[2], &roles[3]];
+        let by = |name: &str| roles.iter().find(|r| r.name == name).expect("seeded role");
+        let (cashier, supervisor, manager, owner) = (by("Cashier"), by("Supervisor"), by("Manager"), by("Owner"));
+        // The three later roles (owner's decision, 2026-12-07).
+        let (employee, admin, support) = (by(EMPLOYEE_ROLE), by(ADMIN_ROLE), by(SUPPORT_ROLE));
+        assert_eq!(
+            (employee.perms, employee.max_discount_bp, employee.max_override_bp),
+            (PermMask::of(&[Perm::SALE_CREATE, Perm::QUICK_SALE]), 0, 0),
+            "Employee sells and nothing more"
+        );
+        assert_eq!(admin.perms, manager.perms, "Admin mirrors the Manager mask");
+        assert_eq!(support.perms, PermMask::all(), "Support holds every bit, like the Owner");
+        assert!(is_owner_tier(SUPPORT_ROLE) && is_owner_tier(OWNER_ROLE), "Owner and Support are the owner tier");
+        assert!(
+            !is_owner_tier(ADMIN_ROLE) && !is_owner_tier(EMPLOYEE_ROLE) && !is_owner_tier("Manager"),
+            "no other role is owner-tier"
+        );
         assert_eq!((cashier.name, cashier.max_discount_bp), ("Cashier", 500));
         assert!(cashier.perms.has(Perm::LINE_DISCOUNT) && cashier.perms.has(Perm::ORDER_DISCOUNT));
         assert!(!cashier.perms.has(Perm::VOID_ORDER) && !cashier.perms.has(Perm::PRICE_OVERRIDE));

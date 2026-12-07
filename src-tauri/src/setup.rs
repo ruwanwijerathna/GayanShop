@@ -8,11 +8,11 @@ use sqlx::SqlitePool;
 
 use crate::audit::{self, AuditAction, AuditCtx, AuditEntry};
 use crate::auth::pin::{PinHasher, validate_pin};
-use crate::clock::{Clock, iso, new_id};
+use crate::clock::{Clock, iso, new_id, stable_id};
 use crate::db::settings::{self, keys};
 use crate::db::{Db, outbox};
 use crate::domain::business_date::{StoreCalendar, format_date};
-use crate::domain::permissions::{OWNER_ROLE, default_roles, min_pin_len};
+use crate::domain::permissions::{OWNER_ROLE, RoleSeed, default_roles, min_pin_len};
 use crate::domain::receipt_no::device_digit;
 use crate::error::{AppError, AppResult};
 
@@ -221,6 +221,76 @@ pub async fn upgrade_exchange_policy(db: &Db, clock: &dyn Clock, identity: &Iden
     .await?;
     tx.commit().await?;
     Ok(true)
+}
+
+/// Seed any `default_roles()` system role a store created on an older app version is missing (Employee,
+/// Admin, Support — added 2026-12-07). Idempotent and safe on every counter: the ids are deterministic
+/// (`stable_id`), so two counters that seed the same role before syncing write the *same* row and LWW merges
+/// it, never a duplicate that would break `ux_roles_name`. Each new role goes to the outbox with a
+/// `ROLE_CREATE` audit row. Returns the names seeded (empty when nothing was missing).
+pub async fn ensure_default_roles(db: &Db, clock: &dyn Clock, identity: &Identity) -> AppResult<Vec<String>> {
+    let (store, device) = (identity.store_id.as_str(), identity.device_id.as_str());
+    // Never seed on a counter still pulling an existing store's history: its roles arrive from the cloud, and
+    // minting them here would give them ids that collide with the pulled rows on `ux_roles_name`.
+    if crate::sync::bootstrap::is_pending(db).await? {
+        return Ok(Vec::new());
+    }
+    let existing: Vec<String> = sqlx::query_scalar("SELECT name FROM roles WHERE store_id = ?1 AND deleted_at IS NULL")
+        .bind(store)
+        .fetch_all(&db.pool)
+        .await?;
+    // Only an already-set-up store gains the newer roles. A store without its `Owner` role is either not set up
+    // or mid-pull, and seeding the base roles here would mint ids that differ from the cloud's. The genuinely-new
+    // roles use deterministic `stable_id`s, so every counter that adds them converges on the same rows.
+    if !existing.iter().any(|n| n == crate::domain::permissions::OWNER_ROLE) {
+        return Ok(Vec::new());
+    }
+    let missing: Vec<RoleSeed> =
+        default_roles().into_iter().filter(|s| !existing.iter().any(|n| n.as_str() == s.name)).collect();
+    if missing.is_empty() {
+        return Ok(Vec::new());
+    }
+
+    let now_dt = clock.now();
+    let now = iso(now_dt);
+    let bd = format_date(identity.calendar.business_date(now_dt));
+    let mut tx = db.write().await?;
+    let c = tx.conn();
+    let mut seeded: Vec<String> = Vec::new();
+    for seed in &missing {
+        let id = stable_id("role", store, seed.name);
+        sqlx::query(&format!(
+            "INSERT INTO roles (id, store_id, name, permissions, max_discount_bp, max_override_bp, is_system, {META_COLS})
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, 1, ?7, ?7, ?8)"
+        ))
+        .bind(&id)
+        .bind(store)
+        .bind(seed.name)
+        .bind(seed.perms.0)
+        .bind(seed.max_discount_bp)
+        .bind(seed.max_override_bp)
+        .bind(&now)
+        .bind(device)
+        .execute(&mut *c)
+        .await?;
+        outbox::enqueue_upsert(c, "roles", &id, &now).await?;
+        audit::record(
+            c,
+            &AuditCtx { store_id: store, device_id: device, business_date: &bd, now: &now },
+            AuditEntry {
+                action: AuditAction::ROLE_CREATE,
+                staff_id: None,
+                approved_by: None,
+                entity_type: Some("role"),
+                entity_id: Some(&id),
+                metadata: json!({ "name": seed.name, "seeded": true }),
+            },
+        )
+        .await?;
+        seeded.push(seed.name.to_string());
+    }
+    tx.commit().await?;
+    Ok(seeded)
 }
 
 /// EXCHANGE_PROCESS (bit 6) | EXCHANGE_LATE (bit 7).

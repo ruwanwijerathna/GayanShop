@@ -173,6 +173,42 @@ async fn only_an_owner_hands_out_owner_powers() {
 }
 
 #[tokio::test]
+async fn only_an_owner_hands_out_the_support_role() {
+    let t = till().await;
+    let mgr = create(&t, "Manager", "Manager", "135790").await.unwrap();
+    let as_mgr = gayanshop_lib::auth::guard::Actor { staff_id: mgr.id.clone(), approved_by: None };
+    let support_role = role(&t, "Support").await;
+    // A Manager can't create an owner-tier (Support) member...
+    let new = NewStaff { staff: input("Helper", &support_role), pin: "112233".into() };
+    assert_eq!(
+        code(staff::create(&t.t.db, &t.ctx(), &as_mgr, &t.auth.hasher, &new).await.unwrap_err()),
+        "OWNER_ROLE_OWNER_ONLY"
+    );
+    // ...but the Owner can, and it is a real Support member.
+    let sup = staff::create(&t.t.db, &t.ctx(), &t.owner(), &t.auth.hasher, &new).await.unwrap();
+    assert_eq!(sup.role_name, "Support");
+    // The Manager can neither edit that Support member nor reset their PIN (no logging in as Support),
+    // nor promote anyone else to Support.
+    assert_eq!(
+        code(staff::update(&t.t.db, &t.ctx(), &as_mgr, &sup.id, &input("Helper2", &support_role)).await.unwrap_err()),
+        "OWNER_ROLE_OWNER_ONLY"
+    );
+    assert_eq!(
+        code(staff::reset_pin(&t.t.db, &t.ctx(), &as_mgr, &t.auth.hasher, &sup.id, "445566").await.unwrap_err()),
+        "OWNER_ROLE_OWNER_ONLY"
+    );
+    let cashier = create(&t, "C", "Cashier", "4321").await.unwrap();
+    assert_eq!(
+        code(
+            staff::update(&t.t.db, &t.ctx(), &as_mgr, &cashier.id, &input(&cashier.display_name, &support_role))
+                .await
+                .unwrap_err()
+        ),
+        "OWNER_ROLE_OWNER_ONLY"
+    );
+}
+
+#[tokio::test]
 async fn a_pin_reset_replaces_the_pin_and_lifts_the_lockout() {
     let t = till().await;
     for _ in 0..5 {

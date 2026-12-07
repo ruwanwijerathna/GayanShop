@@ -169,11 +169,11 @@ export function useLoginStaff(enabled = true) {
 
 const AUDIT_PAGE = 200;
 
-export function useAuditPages() {
+export function useAuditPages(period: Period | null = null) {
   return useInfiniteQuery({
-    queryKey: queryKeys.audit,
+    queryKey: [...queryKeys.audit, period],
     initialPageParam: null as { created_at: string; id: string } | null,
-    queryFn: ({ pageParam }) => unwrap(commands.auditPage(pageParam, AUDIT_PAGE)),
+    queryFn: ({ pageParam }) => unwrap(commands.auditPage(pageParam, AUDIT_PAGE, period)),
     getNextPageParam: (last) => last.next_cursor ?? null,
   });
 }

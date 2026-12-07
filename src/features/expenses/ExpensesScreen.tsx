@@ -60,7 +60,7 @@ import {
 } from "@/db/hooks";
 import { translateError } from "@/i18n";
 import { formatMoney, parseMajor, toMajorInput } from "@/lib/money";
-import { isOwner } from "@/lib/permissions";
+import { isOwnerTier } from "@/lib/permissions";
 
 const FIELD = "h-12 text-base";
 const METHODS: PaymentMethod[] = ["cash", "card", "bank_transfer", "qr", "other"];
@@ -95,7 +95,7 @@ function ExpenseDialog({
 }) {
   const { t } = useTranslation(["expenses", "common"]);
   const { session } = useSession();
-  const owner = isOwner(session);
+  const owner = isOwnerTier(session);
   const cash = useCurrentCashSession();
   const record = useRecordExpense();
   const update = useUpdateExpense();
@@ -243,7 +243,7 @@ function DeleteDialog({ expense, onClose }: { expense: ExpenseRow; onClose: () =
   const { session } = useSession();
   const remove = useDeleteExpense();
   // Deleting a drawer-paid expense puts the cash back (a pay-in): the Owner's alone, as Rust enforces.
-  const blocked = expense.paid_from_drawer && !isOwner(session);
+  const blocked = expense.paid_from_drawer && !isOwnerTier(session);
   return (
     <Dialog open onOpenChange={(o) => !o && !remove.isPending && onClose()}>
       <DialogContent className="sm:max-w-lg">

@@ -175,6 +175,39 @@ async fn a_manager_keeps_expenses_but_not_the_drawer_leg_of_one() {
 }
 
 #[tokio::test]
+async fn support_is_owner_tier_but_admin_and_employee_are_not() {
+    let f = fixture().await;
+    for (id, role, pin) in [("adm", "Admin", "445566"), ("spt", "Support", "667788"), ("emp", "Employee", "7777")] {
+        let hash = f.auth.hasher.hash(pin).unwrap();
+        exec(f.t.pool(), &format!(
+            "INSERT INTO staff (id, store_id, display_name, role_id, pin_hash, ui_language, is_active, created_at, updated_at, updated_by_device) VALUES ('{id}', 's', '{id}', '{role}', '{hash}', 'si', 1, {META})"
+        )).await;
+    }
+
+    // Support reaches the Owner-only pages (the Logs among them).
+    login(&f.t.db, &f.auth, &f.clock, &f.dev, "spt", "667788").await.unwrap();
+    assert!(require_owner(&f.auth, &f.clock, Perm::AUDIT_VIEW, "audit").is_ok());
+    logout(&f.t.db, &f.auth, &f.clock, &f.dev).await.unwrap();
+
+    // Admin holds AUDIT_VIEW (same mask as Manager) yet is not owner-tier, so the Logs stay shut to it.
+    login(&f.t.db, &f.auth, &f.clock, &f.dev, "adm", "445566").await.unwrap();
+    assert!(require(&f.auth, &f.clock, Perm::AUDIT_VIEW, "audit", None).is_ok());
+    assert_eq!(
+        require_owner(&f.auth, &f.clock, Perm::AUDIT_VIEW, "audit"),
+        Err(AppError::Forbidden { perm: Perm::AUDIT_VIEW })
+    );
+    logout(&f.t.db, &f.auth, &f.clock, &f.dev).await.unwrap();
+
+    // Employee can sell but reaches no Owner-only page.
+    login(&f.t.db, &f.auth, &f.clock, &f.dev, "emp", "7777").await.unwrap();
+    assert!(require(&f.auth, &f.clock, Perm::SALE_CREATE, "pos", None).is_ok());
+    assert_eq!(
+        require_owner(&f.auth, &f.clock, Perm::AUDIT_VIEW, "audit"),
+        Err(AppError::Forbidden { perm: Perm::AUDIT_VIEW })
+    );
+}
+
+#[tokio::test]
 async fn supervisor_approval_works_exactly_once_for_its_target() {
     let f = fixture().await;
     login(&f.t.db, &f.auth, &f.clock, &f.dev, "cashier", "1111").await.unwrap();

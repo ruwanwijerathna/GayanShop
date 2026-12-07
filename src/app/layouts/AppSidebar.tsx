@@ -9,6 +9,7 @@ import {
   PanelLeft,
   Receipt,
   ScrollText,
+  ShieldCheck,
   Settings2,
   ShoppingCart,
   Store,
@@ -43,7 +44,7 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar";
 import type { Perm } from "@/db/bindings";
-import { hasPerm, isOwner } from "@/lib/permissions";
+import { hasPerm, isOwnerTier } from "@/lib/permissions";
 import { useSession } from "../session";
 import { WithTooltip } from "@/components/common/WithTooltip";
 
@@ -57,6 +58,7 @@ type NavTo =
   | "/quick-sales"
   | "/reports"
   | "/expenses"
+  | "/audit"
   | "/staff"
   | "/settings";
 
@@ -100,6 +102,7 @@ const GROUPS: NavGroup[] = [
       { to: "/reports", label: "nav.reports", Icon: BarChart3, perm: ["REPORT_SALES"] },
       { to: "/expenses", label: "nav.expenses", Icon: Receipt, perm: ["EXPENSE_MANAGE"] },
       { to: "/staff", label: "nav.staff", Icon: Users, perm: ["USER_MANAGE"] },
+      { to: "/audit", label: "nav.audit", Icon: ShieldCheck, ownerOnly: true },
     ],
   },
 ];
@@ -149,7 +152,7 @@ export function AppSidebar({
   const navigate = useNavigate();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const allowed = (item: NavItem) =>
-    (!item.ownerOnly || isOwner(session)) && (!item.perm || item.perm.some((p) => hasPerm(session, p)));
+    (!item.ownerOnly || isOwnerTier(session)) && (!item.perm || item.perm.some((p) => hasPerm(session, p)));
   const groups = GROUPS.map((g) => ({ ...g, items: g.items.filter(allowed) })).filter(
     (g) => g.items.length > 0,
   );

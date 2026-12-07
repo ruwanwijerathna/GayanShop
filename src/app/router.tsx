@@ -23,7 +23,7 @@ import { AppShell } from "./AppShell";
 import { ProductsStockPage } from "./ProductsStockPage";
 import { SettingsPage } from "./SettingsPage";
 import { useSession } from "./session";
-import { hasPerm, isOwner, landingPath } from "@/lib/permissions";
+import { hasPerm, isOwnerTier, landingPath } from "@/lib/permissions";
 
 // Hash history: the app is served from Tauri's asset protocol, so routes must not depend on a server.
 const rootRoute = createRootRoute({ component: AppShell });
@@ -32,7 +32,7 @@ const rootRoute = createRootRoute({ component: AppShell });
  * the pages' commands to anyone else as well. */
 function OwnerOnly({ children }: { children: ReactNode }) {
   const { session } = useSession();
-  if (!isOwner(session)) return <Navigate to={landingPath(session)} replace />;
+  if (!isOwnerTier(session)) return <Navigate to={landingPath(session)} replace />;
   return children;
 }
 
@@ -55,7 +55,11 @@ export const homeRoute = createRoute({
 export const auditRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/audit",
-  component: AuditLogScreen,
+  component: () => (
+    <OwnerOnly>
+      <AuditLogScreen />
+    </OwnerOnly>
+  ),
 });
 
 export const productsRoute = createRoute({

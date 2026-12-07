@@ -59,6 +59,8 @@ import { CommandError } from "@/db/client";
 import { useCreateStaff, useResetStaffPin, useRoles, useStaffList, useUpdateStaff } from "@/db/hooks";
 import { translateError } from "@/i18n";
 import { cn } from "@/lib/utils";
+import { OWNER_ROLE, SUPPORT_ROLE, isOwner } from "@/lib/permissions";
+import { useSession } from "@/app/session";
 import { StaffSalesDialog } from "./StaffSalesDialog";
 
 const FIELD = "h-12 text-base";
@@ -822,7 +824,13 @@ function StaffDialog({
   const update = useUpdateStaff();
   const resetPin = useResetStaffPin();
 
-  const cashier = roles.find((r) => r.name === "Cashier") ?? roles.at(-1);
+  const { session } = useSession();
+  // Only THE Owner hands out owner-tier roles (Owner, Support); the backend enforces this too. Keep the
+  // member's current role visible when editing so the select never shows an empty value.
+  const assignable = roles.filter(
+    (r) => isOwner(session) || (r.name !== OWNER_ROLE && r.name !== SUPPORT_ROLE) || r.id === member?.role_id,
+  );
+  const cashier = assignable.find((r) => r.name === "Cashier") ?? assignable.at(-1);
   const [name, setName] = React.useState(member?.display_name ?? "");
   const [roleId, setRoleId] = React.useState(member?.role_id ?? cashier?.id ?? "");
   const [active, setActive] = React.useState(member?.is_active ?? true);
@@ -929,7 +937,7 @@ function StaffDialog({
                 disabled={locked}
                 onValueChange={setRoleId}
                 aria-describedby={locked ? "staff-locked" : undefined}
-                options={roles.map((r) => ({ value: r.id, label: r.name }))}
+                options={assignable.map((r) => ({ value: r.id, label: r.name }))}
               />
             </div>
 

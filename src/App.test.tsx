@@ -9,6 +9,7 @@ vi.mock("@/db/bindings", () => ({
     appStatus: vi.fn(),
     devicePreferences: vi.fn(() => ok({ default_language: "en", theme: "light", touch_mode: false })),
     listLoginStaff: vi.fn(() => ok([])),
+    login: vi.fn(() => ok(null)),
     appInfo: vi.fn(() => ok({ app_version: "0.1.0", schema_version: 1, data_dir: "C:\\data" })),
     integrityCheck: vi.fn(() =>
       ok({
@@ -198,7 +199,7 @@ describe("App routing", () => {
     expect(window.location.hash).toBe("#/cash");
   });
 
-  it("applies the owner's language and hides audit log from the sidebar", async () => {
+  it("applies the owner's language and shows the Logs link to the owner", async () => {
     status.mockImplementation(() =>
       ok({
         initialized: true,
@@ -216,7 +217,8 @@ describe("App routing", () => {
     );
     renderWithProviders(<App />);
     expect(await screen.findByRole("heading", { name: "කවුන්ටරයේ තත්ත්වය" })).toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: /විගණන සටහන/ })).not.toBeInTheDocument();
+    // The Logs (audit) link is the Owner's alone, and reaches the Owner-only Logs page.
+    expect(await screen.findByRole("link", { name: /විගණන සටහන/ })).toBeInTheDocument();
   });
 
   it("switches language live from Ctrl+Shift+L while logged in", async () => {
@@ -241,6 +243,92 @@ describe("App routing", () => {
     fireEvent.keyDown(window, { key: "L", code: "KeyL", ctrlKey: true, shiftKey: true });
     expect(await screen.findByRole("heading", { name: "Counter status" })).toBeInTheDocument();
     expect(commands.setUiLanguage).toHaveBeenLastCalledWith("en");
+  });
+
+  it("gives an owner-tier Support user the counter dashboard and the Logs link", async () => {
+    loggedIn({
+      staff_id: "support",
+      display_name: "Dev",
+      role_name: "Support",
+      permissions: ["AUDIT_VIEW", "SALE_CREATE", "CASH_SESSION_MANAGE"],
+    });
+    renderWithProviders(<App />);
+    expect(await screen.findByRole("heading", { name: "Counter status" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Audit log" })).toBeInTheDocument();
+  });
+
+  it("treats Admin as a non-owner: no dashboard or Logs, and AUDIT_VIEW alone opens neither", async () => {
+    loggedIn({
+      staff_id: "admin",
+      role_name: "Admin",
+      permissions: ["SALE_CREATE", "EXPENSE_MANAGE", "AUDIT_VIEW"],
+    });
+    renderWithProviders(<App />);
+    // The home dashboard and the Logs link are owner-tier only, so an Admin holding AUDIT_VIEW still can't reach them.
+    await waitFor(() => expect(window.location.hash).toBe("#/pos"));
+    expect(screen.queryByRole("link", { name: "Audit log" })).not.toBeInTheDocument();
+  });
+
+  it("a user switch lands the next user on their own home, inheriting none of the last user's screen", async () => {
+    let current: ReturnType<typeof session> | null = session({
+      staff_id: "owner",
+      display_name: "Gayan",
+      role_name: "Owner",
+      permissions: ["CASH_SESSION_MANAGE"],
+    });
+    const cashier = session({ staff_id: "nimal", display_name: "Nimal", role_name: "Cashier" });
+    status.mockImplementation(() =>
+      ok({
+        initialized: true,
+        store_name: "GayanShop",
+        device_code: "T01",
+        session: current,
+        bootstrap_pending: false,
+        restore_pending: false,
+      }),
+    );
+    vi.mocked(commands.logout).mockImplementation(() => {
+      current = null;
+      return ok(null);
+    });
+    vi.mocked(commands.listLoginStaff).mockImplementation(() =>
+      ok([{ id: "nimal", display_name: "Nimal", role_name: "Cashier" }]),
+    );
+    // Signing in as Nimal flips the session Rust reports.
+    vi.mocked(commands.login).mockImplementation(() => {
+      current = cashier;
+      return ok(cashier);
+    });
+
+    window.location.hash = "#/cash";
+    renderWithProviders(<App />);
+    await screen.findByRole("link", { name: "Cash" }); // Owner is on their Cash screen.
+    expect(window.location.hash).toBe("#/cash");
+    const statusCallsBeforeSwitch = status.mock.calls.length;
+
+    // Owner locks the till.
+    const trigger = await screen.findByRole("button", { name: "Gayan" });
+    fireEvent.pointerDown(trigger, { button: 0 });
+    fireEvent.click(await screen.findByRole("menuitem", { name: /Lock/ }));
+
+    // The route is wiped the moment the session ends — the next user never starts on #/cash.
+    const user = await screen.findByLabelText("Username");
+    await waitFor(() => expect(window.location.hash).toBe(""));
+
+    // Nimal (a cashier) signs in.
+    fireEvent.change(user, { target: { value: "Nimal" } });
+    fireEvent.change(screen.getByLabelText("Password"), { target: { value: "1234" } });
+    const signIn = await screen.findByRole("button", { name: "Sign In" });
+    await waitFor(() => expect(signIn).toBeEnabled()); // the staff list must load before submit is allowed
+    fireEvent.click(signIn);
+    await waitFor(() => expect(commands.login).toHaveBeenCalledWith("nimal", "1234"));
+
+    // Nimal lands on their own home (the till), with no trace of the Owner's Cash screen or Cash nav.
+    await waitFor(() => expect(window.location.hash).toBe("#/pos"));
+    expect(screen.queryByRole("link", { name: "Cash" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Counter status" })).not.toBeInTheDocument();
+    // The cache was dropped on the switch, so every query refetched rather than serving the Owner's data.
+    expect(status.mock.calls.length).toBeGreaterThan(statusCallsBeforeSwitch);
   });
 });
 
@@ -280,7 +368,7 @@ describe("App sidebar", () => {
     const groups: [string, string[]][] = [
       ["Sales & Counter", ["Counter", "POS Terminal", "Bills", "Cash", "Customers"]],
       ["Catalog & Stock", ["Products & Stock", "Unlisted Items"]],
-      ["Management & Reports", ["Reports", "Expenses", "Staff"]],
+      ["Management & Reports", ["Reports", "Expenses", "Staff", "Audit log"]],
     ];
     for (const [label, links] of groups) {
       const heading = await screen.findByText(label);

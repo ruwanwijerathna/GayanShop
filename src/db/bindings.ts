@@ -38,7 +38,7 @@ export const commands = {
 	/**  Verifies an Owner PIN. Used for sensitive or destructive operations like deleting products or clearing stock. */
 	verifyOwnerPin: (pin: string) => typedError<null, AppError>(__TAURI_INVOKE("verify_owner_pin", { pin })),
 	/**  Newest-first keyset page of the audit trail. */
-	auditPage: (cursor: AuditCursor | null, limit: number) => typedError<AuditPage_Serialize, AppError>(__TAURI_INVOKE("audit_page", { cursor, limit })),
+	auditPage: (cursor: AuditCursor | null, limit: number, period: Period | null) => typedError<AuditPage_Serialize, AppError>(__TAURI_INVOKE("audit_page", { cursor, limit, period })),
 	/**  Re-verify every device's hash chain. */
 	auditVerify: () => typedError<ChainReport_Serialize[], AppError>(__TAURI_INVOKE("audit_verify")),
 	/**  Device-level UI preferences (local to this counter). */
@@ -446,6 +446,8 @@ export type AuditLogRow_Deserialize = {
 	device_seq: number,
 	staff_id?: string | null,
 	staff_name?: string | null,
+	/**  The actor's role name now (not necessarily their role when the event was recorded). */
+	staff_role?: string | null,
 	approved_by?: string | null,
 	approver_name?: string | null,
 	action: string,
@@ -462,6 +464,8 @@ export type AuditLogRow_Serialize = {
 	device_seq: number,
 	staff_id: string | null,
 	staff_name: string | null,
+	/**  The actor's role name now (not necessarily their role when the event was recorded). */
+	staff_role: string | null,
 	approved_by: string | null,
 	approver_name: string | null,
 	action: string,

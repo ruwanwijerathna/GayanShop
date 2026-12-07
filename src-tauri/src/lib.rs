@@ -322,6 +322,12 @@ pub fn run() -> Result<(), tauri::Error> {
                 if let Err(e) = tauri::async_runtime::block_on(setup::upgrade_exchange_policy(&db, &SystemClock, id)) {
                     log::warn!("exchange policy upgrade deferred: {e}");
                 }
+                // Stores created before the Employee/Admin/Support roles existed gain the missing ones, once.
+                match tauri::async_runtime::block_on(setup::ensure_default_roles(&db, &SystemClock, id)) {
+                    Ok(seeded) if !seeded.is_empty() => log::info!("seeded missing system roles: {seeded:?}"),
+                    Ok(_) => {}
+                    Err(e) => log::warn!("role seeding deferred: {e}"),
+                }
             }
             let auth = Auth::new(PinHasher::production());
             let clock: Arc<dyn clock::Clock> = Arc::new(SystemClock);

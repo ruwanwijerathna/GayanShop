@@ -62,7 +62,7 @@ import { useScanHandler, useScanner } from "@/hardware/scanner/ScannerProvider";
 import { translateError } from "@/i18n";
 import { playCue } from "@/lib/audio";
 import { formatMoney } from "@/lib/money";
-import { isOwner } from "@/lib/permissions";
+import { isOwnerTier } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
 import { Cart } from "./components/Cart";
 import { ExchangeDialog } from "./components/ExchangeDialog";
@@ -117,7 +117,7 @@ export function PosScreen() {
     // Opening the session: nothing to show for the moment it takes.
     if (!ensure.isError) return null;
     // It couldn't be opened (for example, this staff member may not sell): say why, and offer another try.
-    const owner = isOwner(session);
+    const owner = isOwnerTier(session);
     return (
       // Safe centring: when a banner above leaves less room than the card needs, it starts at the top instead of
       // spilling upwards over the banner.

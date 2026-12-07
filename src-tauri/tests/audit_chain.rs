@@ -130,11 +130,11 @@ async fn a_failed_action_leaves_no_audit_row() {
 async fn pages_newest_first_with_a_keyset_cursor() {
     let t = open().await;
     record_n(&t.db, "dev1", 5).await;
-    let first = audit::page(t.pool(), None, 2).await.unwrap();
+    let first = audit::page(t.pool(), None, 2, None, None).await.unwrap();
     assert_eq!(first.rows.iter().map(|r| r.device_seq).collect::<Vec<_>>(), vec![5, 4]);
-    let second = audit::page(t.pool(), first.next_cursor.as_ref(), 2).await.unwrap();
+    let second = audit::page(t.pool(), first.next_cursor.as_ref(), 2, None, None).await.unwrap();
     assert_eq!(second.rows.iter().map(|r| r.device_seq).collect::<Vec<_>>(), vec![3, 2]);
-    let third = audit::page(t.pool(), second.next_cursor.as_ref(), 2).await.unwrap();
+    let third = audit::page(t.pool(), second.next_cursor.as_ref(), 2, None, None).await.unwrap();
     assert_eq!(third.rows.iter().map(|r| r.device_seq).collect::<Vec<_>>(), vec![1]);
     assert!(third.next_cursor.is_none());
 }

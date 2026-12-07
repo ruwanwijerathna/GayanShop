@@ -2,7 +2,7 @@
 
 use super::Auth;
 use crate::clock::Clock;
-use crate::domain::permissions::{OWNER_ROLE, Perm};
+use crate::domain::permissions::{Perm, is_owner_tier};
 use crate::error::{AppError, AppResult};
 
 /// Who is performing an action, and who approved it if step-up auth was used.
@@ -44,7 +44,7 @@ pub fn require(
 /// Every call counts as activity for the idle auto-lock.
 pub fn require_owner(auth: &Auth, clock: &dyn Clock, perm: Perm, target_ref: &str) -> AppResult<Actor> {
     let session = auth.sessions.touch(clock.now(), auth.idle_lock)?;
-    if session.role_name != OWNER_ROLE {
+    if !is_owner_tier(&session.role_name) {
         return Err(AppError::Forbidden { perm });
     }
     require(auth, clock, perm, target_ref, None)

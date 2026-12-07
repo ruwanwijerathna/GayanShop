@@ -15,7 +15,7 @@ use crate::auth::pin::{PinHasher, validate_pin};
 use crate::auth::staff::ensure_owner_invariant;
 use crate::clock::new_id;
 use crate::db::{Db, outbox};
-use crate::domain::permissions::{OWNER_ROLE, Perm, PermMask, effective, min_pin_len};
+use crate::domain::permissions::{OWNER_ROLE, Perm, PermMask, effective, is_owner_tier, min_pin_len};
 use crate::error::{AppError, AppResult};
 
 const NAME_MAX: usize = 40;
@@ -209,8 +209,8 @@ async fn check(conn: &mut SqliteConnection, actor_is_owner: bool, input: &StaffI
     .fetch_optional(&mut *conn)
     .await?
     .ok_or_else(|| AppError::not_found("role"))?;
-    if is_owner_role(role.is_system, &role.name) && !actor_is_owner {
-        return Err(AppError::validation("OWNER_ROLE_OWNER_ONLY", "only an Owner can make someone an Owner"));
+    if is_owner_tier(&role.name) && !actor_is_owner {
+        return Err(AppError::validation("OWNER_ROLE_OWNER_ONLY", "only an Owner can hand out an owner-tier role"));
     }
     let grant = PermMask::of(&input.grants);
     let deny = PermMask::of(&input.denies);
@@ -311,8 +311,8 @@ pub async fn update(db: &Db, ctx: &WriteCtx, actor: &Actor, id: &str, input: &St
     let conn = tx.conn();
     let before = member(conn, id).await?;
     let owner = actor_is_owner(conn, actor).await?;
-    if before.is_owner && !owner {
-        return Err(AppError::validation("OWNER_ROLE_OWNER_ONLY", "only an Owner can change an Owner"));
+    if is_owner_tier(&before.role_name) && !owner {
+        return Err(AppError::validation("OWNER_ROLE_OWNER_ONLY", "only an Owner can change an owner-tier member"));
     }
     let c = check(conn, owner, input).await?;
     sqlx::query(
@@ -367,8 +367,11 @@ pub async fn reset_pin(
     let mut tx = db.write().await?;
     let conn = tx.conn();
     let m = member(conn, id).await?;
-    if m.is_owner && !actor_is_owner(conn, actor).await? {
-        return Err(AppError::validation("OWNER_ROLE_OWNER_ONLY", "only an Owner can reset an Owner's PIN"));
+    if is_owner_tier(&m.role_name) && !actor_is_owner(conn, actor).await? {
+        return Err(AppError::validation(
+            "OWNER_ROLE_OWNER_ONLY",
+            "only an Owner can reset an owner-tier member's PIN",
+        ));
     }
     validate_pin(pin, min_pin_len(&m.role_name))?;
     let hash = hasher.hash(pin)?;

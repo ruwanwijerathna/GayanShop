@@ -3,13 +3,15 @@
 mod common;
 
 use chrono::{TimeZone, Utc};
-use common::{TestDb, open, scalar_i64};
+use common::{TestDb, exec, open, scalar_i64};
 use gayanshop_lib::auth::pin::PinHasher;
 use gayanshop_lib::auth::{Auth, DeviceCtx, login};
-use gayanshop_lib::clock::ManualClock;
+use gayanshop_lib::clock::{ManualClock, stable_id};
 use gayanshop_lib::domain::permissions::{PermMask, default_roles};
 use gayanshop_lib::error::AppError;
-use gayanshop_lib::setup::{RECEIPT_FOOTER, SetupInput, SetupResult, first_run, is_initialized, load_identity};
+use gayanshop_lib::setup::{
+    RECEIPT_FOOTER, SetupInput, SetupResult, ensure_default_roles, first_run, is_initialized, load_identity,
+};
 use serde_json::{Value, json};
 
 fn input() -> SetupInput {
@@ -174,7 +176,7 @@ async fn everything_is_outboxed_and_audited() {
     let (t, r) = setup().await;
     for (table, n) in [
         ("store_settings", 17),
-        ("roles", 4),
+        ("roles", 7),
         ("staff", 1),
         ("expense_categories", 8),
         ("batches", 2),
@@ -220,4 +222,60 @@ async fn rejects_invalid_input_without_writing_anything() {
     assert!(!is_initialized(t.pool()).await.unwrap());
     assert_eq!(scalar_i64(t.pool(), "SELECT COUNT(*) FROM roles").await, 0);
     assert!(load_identity(t.pool()).await.unwrap().is_none());
+}
+
+// Block: the Employee / Admin / Support roles reach stores that predate them (owner's decision, 2026-12-07).
+
+#[tokio::test]
+async fn ensure_default_roles_backfills_an_old_store_exactly_once() {
+    let (t, _r) = setup().await;
+    let id = load_identity(t.pool()).await.unwrap().unwrap();
+    // Simulate a store created before the three later roles: drop them and their outbox rows.
+    exec(
+        t.pool(),
+        "DELETE FROM sync_outbox WHERE table_name = 'roles' AND row_id IN (SELECT id FROM roles WHERE name IN ('Employee', 'Admin', 'Support'))",
+    )
+    .await;
+    exec(t.pool(), "DELETE FROM roles WHERE name IN ('Employee', 'Admin', 'Support')").await;
+    assert_eq!(scalar_i64(t.pool(), "SELECT COUNT(*) FROM roles").await, 4);
+    let audit_before = scalar_i64(t.pool(), "SELECT COUNT(*) FROM audit_logs").await;
+
+    let seeded = ensure_default_roles(&t.db, &clock(), &id).await.unwrap();
+    assert_eq!(seeded.len(), 3, "exactly the three missing roles are added");
+    assert_eq!(scalar_i64(t.pool(), "SELECT COUNT(*) FROM roles").await, 7);
+
+    for name in ["Employee", "Admin", "Support"] {
+        let rid: String =
+            sqlx::query_scalar("SELECT id FROM roles WHERE name = ?1").bind(name).fetch_one(t.pool()).await.unwrap();
+        assert_eq!(rid, stable_id("role", &id.store_id, name), "{name} uses a deterministic id so counters converge");
+        let outboxed = scalar_i64(
+            t.pool(),
+            &format!("SELECT COUNT(*) FROM sync_outbox WHERE table_name = 'roles' AND row_id = '{rid}'"),
+        )
+        .await;
+        assert_eq!(outboxed, 1, "{name} is queued for sync");
+    }
+    assert_eq!(scalar_i64(t.pool(), "SELECT COUNT(*) FROM audit_logs WHERE action = 'ROLE_CREATE'").await, 3);
+    assert_eq!(
+        scalar_i64(t.pool(), "SELECT COUNT(*) FROM audit_logs").await - audit_before,
+        3,
+        "one audit row per seeded role and nothing else"
+    );
+    assert!(gayanshop_lib::audit::verify(t.pool()).await.unwrap()[0].ok, "the hash chain still verifies");
+
+    // Idempotent: a second run finds nothing missing.
+    assert!(ensure_default_roles(&t.db, &clock(), &id).await.unwrap().is_empty());
+    assert_eq!(scalar_i64(t.pool(), "SELECT COUNT(*) FROM roles").await, 7);
+}
+
+#[tokio::test]
+async fn ensure_default_roles_waits_while_a_counter_is_still_bootstrapping() {
+    let (t, _r) = setup().await;
+    let id = load_identity(t.pool()).await.unwrap().unwrap();
+    exec(t.pool(), "DELETE FROM roles WHERE name IN ('Employee', 'Admin', 'Support')").await;
+    // The store's history pull hasn't finished: its roles will arrive from the cloud, so seeding here would
+    // mint ids that collide with the pulled rows.
+    exec(t.pool(), "INSERT INTO device_settings (key, value) VALUES ('sync.bootstrap_pending', 'true')").await;
+    assert!(ensure_default_roles(&t.db, &clock(), &id).await.unwrap().is_empty());
+    assert_eq!(scalar_i64(t.pool(), "SELECT COUNT(*) FROM roles").await, 4);
 }

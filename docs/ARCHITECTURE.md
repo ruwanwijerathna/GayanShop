@@ -714,10 +714,13 @@ effective(user) = (role.permissions | user.grant_mask) & ~user.deny_mask
 
   | Role | `max_discount_bp` | `max_override_bp` |
   |---|---|---|
+  | Employee | 0 | 0 |
   | Cashier | **500 (5%, owner rule)** | 0 |
   | Supervisor | 2000 | 2000 |
   | Manager | 5000 | 5000 |
+  | Admin | 5000 | 5000 |
   | Owner | 10000 | 10000 |
+  | Support | 10000 | 10000 |
 
   The discount check itself is defined in §3.7.
 - Enforcement is in **Rust** (`auth::guard::require`). The UI's `<Can>` only hides controls.
@@ -762,6 +765,12 @@ effective(user) = (role.permissions | user.grant_mask) & ~user.deny_mask
 - `BACKUP_RESTORE` stays Owner-only.
 - **Owner-only pages (owner's decision, 2026-12-05).** The counter dashboard (`/`) and Cash (`/cash`) belong to the Owner role alone, whatever another role's permissions. `guard::require_owner` refuses everyone else with `Forbidden { perm }`, even with a supervisor's approval. It guards opening and closing cash sessions, pay-ins and pay-outs, no-sale, shift history, X/Z-reports and their reprint, `app_info` and `integrity_check`. Two commands serve the till instead. `current_cash_session` is open to all staff. `ensure_cash_session` (`SALE_CREATE`) returns the counter's open session or, when there is none, opens one with a zero float (owner's decision, 2026-12-06), so nobody waits for the Owner to sell. It is idempotent: the check and the insert share one write transaction, and `ux_one_open_session` backs it. It is audited as `CASH_SESSION_OPEN` with `"auto": true`, and the Owner counts, adjusts and closes it on Cash like any other session. In the UI, the sidebar hides both pages and their routes redirect: a non-owner starts at the till when they hold `SALE_CREATE`, otherwise on Products & Stock. The till calls `ensure_cash_session` whenever it finds no open session, including after the Owner closes the shift while it is open.
 - `CUSTOMER_VIEW`, `BACKUP_CREATE` and `BACKUP_RESTORE` are **not approvable**: a supervisor PIN can't lend them.
+- **Additional system roles (owner's decision, 2026-12-07).** Three more roles are seeded (`is_system = 1`, editable per store except that `Support`'s and `Owner`'s owner-tier status can't be removed):
+  - **Employee** — a general helper and salesperson. Holds `SALE_CREATE` and `QUICK_SALE` only, with zero discount and override limits; no elevated privileges. Listed and selectable as a salesperson like any staff member.
+  - **Admin** — the same permission mask and limits as `Manager`. A convenience role for a trusted manager-equivalent; it is **not** owner-tier.
+  - **Support** — a visible, Owner-controlled troubleshooting role with the full Owner mask (every bit) and Owner limits, so it can open and test every screen, the Owner-only pages included. Unlike a hidden back door, it is listed in Staff, can be disabled or deleted by the Owner, and every action it takes is audited like any other staff member's.
+- **Owner-tier (2026-12-07).** `Owner` and `Support` are the **owner tier**: `permissions::is_owner_tier(role_name)` is true for both, and `guard::require_owner` (the counter dashboard, Cash, and the Logs page below) admits the owner tier and refuses everyone else with `Forbidden { perm }`. The **Owner invariant** is narrower and stays the real `Owner` alone: only an `Owner` can create or change an owner-tier member (Owner or Support), reset their PIN, assign an owner-tier role, or grant/deny `USER_MANAGE` (`staff.rs`, error `OWNER_ROLE_OWNER_ONLY`). So Support can troubleshoot everything but can't manufacture or alter owner-level access. Role names are free-form and unique per store, and no command creates or renames a role, so this name-based tier can't be spoofed from the UI.
+- **The Logs page (`/audit`, owner's decision, 2026-12-07) is owner-tier only.** `audit_page` and `audit_verify` call `require_owner` (carrying `AUDIT_VIEW`), and the sidebar shows the Logs link and its route only to the owner tier — holding `AUDIT_VIEW` from another role (e.g. Manager or Admin) no longer reaches the page. It shows every recorded event with its actor and role, action, target record and full payload, with action/staff/period filters, text search and hash-chain verification.
 
 The defaults above are seeded in Phase 0 and can be edited per store (except Owner). **The bit assignments are frozen once Phase 0 ships.** From then on, append only. The reserved bits 6 and 7 must not be reused for anything else.
 

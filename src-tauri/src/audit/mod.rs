@@ -167,6 +167,8 @@ pub struct AuditLogRow {
     pub device_seq: i64,
     pub staff_id: Option<String>,
     pub staff_name: Option<String>,
+    /// The actor's role name now (not necessarily their role when the event was recorded).
+    pub staff_role: Option<String>,
     pub approved_by: Option<String>,
     pub approver_name: Option<String>,
     pub action: String,
@@ -192,23 +194,33 @@ pub struct AuditPage {
 
 /// One newest-first keyset page (walks `ix_audit_keyset`).
 pub const SQL_PAGE: &str =
-    "SELECT a.id, a.device_id, a.device_seq, a.staff_id, s.display_name AS staff_name, a.approved_by,
-                ap.display_name AS approver_name, a.action, a.entity_type, a.entity_id, a.metadata,
+    "SELECT a.id, a.device_id, a.device_seq, a.staff_id, s.display_name AS staff_name, sr.name AS staff_role,
+                a.approved_by, ap.display_name AS approver_name, a.action, a.entity_type, a.entity_id, a.metadata,
                 a.business_date, a.created_at
          FROM audit_logs a
          LEFT JOIN staff s ON s.id = a.staff_id
+         LEFT JOIN roles sr ON sr.id = s.role_id
          LEFT JOIN staff ap ON ap.id = a.approved_by
-         WHERE ?1 IS NULL OR (a.created_at, a.id) < (?1, ?2)
+         WHERE (?1 IS NULL OR (a.created_at, a.id) < (?1, ?2))
+           AND (?4 IS NULL OR a.business_date >= ?4)
+           AND (?5 IS NULL OR a.business_date <= ?5)
          ORDER BY a.created_at DESC, a.id DESC
          LIMIT ?3";
 
-/// Newest-first keyset paging over `ix_audit_keyset` (ARCHITECTURE §1.4).
-pub async fn page(pool: &SqlitePool, cursor: Option<&AuditCursor>, limit: u32) -> AppResult<AuditPage> {
+/// Newest-first keyset paging over `ix_audit_keyset` (ARCHITECTURE §1.4), optionally bounded to a business-date
+/// range (inclusive; `None` = unbounded) for the Logs page's period filter.
+pub async fn page(
+    pool: &SqlitePool,
+    cursor: Option<&AuditCursor>,
+    limit: u32,
+    from: Option<&str>,
+    to: Option<&str>,
+) -> AppResult<AuditPage> {
     let limit = i64::from(limit.clamp(1, 500));
     let after_ts = cursor.map(|c| c.created_at.as_str());
     let after_id = cursor.map(|c| c.id.as_str());
     let rows: Vec<AuditLogRow> =
-        sqlx::query_as(SQL_PAGE).bind(after_ts).bind(after_id).bind(limit).fetch_all(pool).await?;
+        sqlx::query_as(SQL_PAGE).bind(after_ts).bind(after_id).bind(limit).bind(from).bind(to).fetch_all(pool).await?;
     let next_cursor = if i64::try_from(rows.len()).unwrap_or(i64::MAX) == limit {
         rows.last().map(|r| AuditCursor { created_at: r.created_at.clone(), id: r.id.clone() })
     } else {

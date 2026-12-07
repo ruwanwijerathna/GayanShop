@@ -455,7 +455,7 @@ async fn measure(t: &common::Till, scale: &seed::Scale, rounds: usize) -> Vec<Bu
     let audit_p95 = time_all(&inputs, |_| {
         let p = p.clone();
         async move {
-            assert_eq!(audit::page(&p, None, 200).await.unwrap().rows.len(), 200);
+            assert_eq!(audit::page(&p, None, 200, None, None).await.unwrap().rows.len(), 200);
         }
     })
     .await;
