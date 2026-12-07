@@ -66,30 +66,32 @@ function formatPayload(metadata: string): string {
 function Details({ row }: { row: AuditLogRow }) {
   const { t } = useTranslation("app");
   return (
-    <div className="flex flex-col gap-3 bg-muted/30 px-4 py-3 text-sm">
-      <dl className="grid grid-cols-2 gap-x-6 gap-y-1 sm:grid-cols-4">
-        <div>
-          <dt className="text-xs text-muted-foreground">{t("audit.approvedBy")}</dt>
-          <dd>{row.approver_name ?? "—"}</dd>
+    <div className="flex flex-col gap-3 border-t border-border/60 bg-muted/20 p-4 text-sm">
+      <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div className="rounded-lg border border-border/60 bg-background/60 px-3 py-2">
+          <dt className="text-[11px] font-medium text-muted-foreground">{t("audit.approvedBy")}</dt>
+          <dd className="mt-0.5 font-medium">{row.approver_name ?? "—"}</dd>
         </div>
-        <div>
-          <dt className="text-xs text-muted-foreground">{t("audit.counter")}</dt>
-          <dd className="font-mono text-xs">{row.device_id.slice(0, 8)}</dd>
+        <div className="rounded-lg border border-border/60 bg-background/60 px-3 py-2">
+          <dt className="text-[11px] font-medium text-muted-foreground">{t("audit.counter")}</dt>
+          <dd className="mt-0.5 font-mono text-xs">{row.device_id.slice(0, 8)}</dd>
         </div>
-        <div>
-          <dt className="text-xs text-muted-foreground">{t("audit.seq")}</dt>
-          <dd className="font-mono tabular-nums">{row.device_seq}</dd>
+        <div className="rounded-lg border border-border/60 bg-background/60 px-3 py-2">
+          <dt className="text-[11px] font-medium text-muted-foreground">{t("audit.seq")}</dt>
+          <dd className="mt-0.5 font-mono text-xs font-semibold tabular-nums">{row.device_seq}</dd>
         </div>
-        <div className="min-w-0">
-          <dt className="text-xs text-muted-foreground">{t("audit.target")}</dt>
-          <dd className="truncate font-mono text-xs">
+        <div className="min-w-0 rounded-lg border border-border/60 bg-background/60 px-3 py-2">
+          <dt className="text-[11px] font-medium text-muted-foreground">{t("audit.target")}</dt>
+          <dd className="mt-0.5 truncate font-mono text-xs">
             {row.entity_type ? `${row.entity_type}${row.entity_id ? ` · ${row.entity_id}` : ""}` : "—"}
           </dd>
         </div>
       </dl>
       <div>
-        <p className="mb-1 text-xs text-muted-foreground">{t("audit.payload")}</p>
-        <pre className="max-h-64 overflow-auto rounded-md border border-border/60 bg-background/60 p-3 font-mono text-xs whitespace-pre-wrap">
+        <p className="mb-1.5 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+          {t("audit.payload")}
+        </p>
+        <pre className="max-h-60 overflow-auto rounded-lg border border-border/60 bg-background/80 p-3 font-mono text-xs leading-relaxed whitespace-pre-wrap">
           {formatPayload(row.metadata)}
         </pre>
       </div>
@@ -154,8 +156,9 @@ export function AuditLogScreen() {
           return (
             <Button
               type="button"
-              size="icon-pos"
+              size="icon"
               variant="ghost"
+              className="size-8 rounded-lg text-muted-foreground hover:text-foreground"
               aria-label={open ? t("audit.collapse") : t("audit.expand")}
               aria-expanded={open}
               onClick={(e) => {
@@ -168,7 +171,11 @@ export function AuditLogScreen() {
                 });
               }}
             >
-              {open ? <ChevronDown aria-hidden /> : <ChevronRight aria-hidden />}
+              {open ? (
+                <ChevronDown className="size-4" aria-hidden />
+              ) : (
+                <ChevronRight className="size-4" aria-hidden />
+              )}
             </Button>
           );
         },
@@ -178,7 +185,7 @@ export function AuditLogScreen() {
         header: ({ column }) => <DataTableColumnHeader column={column} title={t("audit.when")} />,
         accessorFn: (r) => r.created_at,
         cell: ({ row }) => (
-          <span className="font-mono text-xs whitespace-nowrap text-muted-foreground">
+          <span className="font-mono text-xs whitespace-nowrap text-muted-foreground tabular-nums">
             {new Date(row.original.created_at).toLocaleString(
               i18n.resolvedLanguage === "si" ? "si-LK" : "en-LK",
             )}
@@ -190,10 +197,10 @@ export function AuditLogScreen() {
         header: ({ column }) => <DataTableColumnHeader column={column} title={t("audit.staff")} />,
         accessorFn: (r) => r.staff_name ?? "",
         cell: ({ row }) => (
-          <div className="flex min-w-0 flex-col">
+          <div className="flex min-w-0 items-center gap-2">
             <span className="truncate font-medium">{row.original.staff_name ?? t("audit.system")}</span>
             {row.original.staff_role && (
-              <Badge variant="outline" className="mt-0.5 w-fit text-xs font-normal">
+              <Badge variant="outline" className="shrink-0 px-2 py-0 text-[11px] font-normal">
                 {row.original.staff_role}
               </Badge>
             )}
@@ -204,7 +211,15 @@ export function AuditLogScreen() {
         id: "action",
         header: ({ column }) => <DataTableColumnHeader column={column} title={t("audit.action")} />,
         accessorFn: (r) => actionLabel(r.action),
-        cell: ({ getValue }) => <span className="whitespace-nowrap">{getValue<string>()}</span>,
+        cell: ({ row, getValue }) => {
+          const code = row.original.action;
+          const isWarn = code.includes("FAIL") || code.includes("VOID") || code.includes("ERASE");
+          return (
+            <Badge variant={isWarn ? "destructive" : "secondary"} className="whitespace-nowrap font-normal">
+              {getValue<string>()}
+            </Badge>
+          );
+        },
       },
       {
         id: "target",
@@ -390,7 +405,7 @@ export function AuditLogScreen() {
                       }}
                     >
                       {row.getVisibleCells().map((cell) => (
-                        <TableCell key={cell.id} className="px-4 py-2 align-top">
+                        <TableCell key={cell.id} className="px-4 py-2.5 align-middle">
                           {flexRender(cell.column.columnDef.cell, cell.getContext())}
                         </TableCell>
                       ))}
@@ -409,14 +424,16 @@ export function AuditLogScreen() {
           </Table>
         </div>
 
-        <div className="flex items-center justify-between gap-3 border-t border-border/60 p-2">
-          <DataTablePagination table={table} />
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex-1">
+            <DataTablePagination table={table} />
+          </div>
           {pages.hasNextPage && (
             <Button
               type="button"
               size="sm"
               variant="outline"
-              className="mr-2"
+              className="mr-4"
               disabled={pages.isFetchingNextPage}
               onClick={() => void pages.fetchNextPage()}
             >
