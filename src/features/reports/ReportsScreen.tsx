@@ -14,8 +14,8 @@ import {
   type SortingState,
   type VisibilityState,
 } from "@tanstack/react-table";
-import { FileText, MoreVertical, Printer, Search } from "lucide-react";
-import { useMemo, useState } from "react";
+import { FileText, MoreVertical, Printer, Search, SlidersHorizontal } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { useSession } from "@/app/session";
@@ -79,6 +79,7 @@ import {
   StockHealthSection,
 } from "./ExtendedReports";
 import { buildFullReportPdf } from "./lib/reportPdf";
+import { readReportPref, ReportsPreferenceModal, writeReportPref } from "./ReportsPreferenceModal";
 
 const DIMENSIONS: SalesDimension[] = ["product", "category"];
 const EMPTY_SALES_BY: SalesByRow[] = [];
@@ -530,6 +531,21 @@ function Reports({ today }: { today: string }) {
   const [compare, setCompare] = useState(true);
   const [printPreview, setPrintPreview] = useState<ReportPrintPayload | null>(null);
   const [exportingPdf, setExportingPdf] = useState(false);
+  const [prefOpen, setPrefOpen] = useState(false);
+  const [prefValue, setPrefValue] = useState<number>(() => readReportPref());
+  const handlePrefChange = (next: number) => setPrefValue(writeReportPref(next));
+
+  useEffect(() => {
+    if (!ownerTier) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.ctrlKey && e.shiftKey && !e.altKey && !e.metaKey && e.code === "KeyY") {
+        e.preventDefault();
+        setPrefOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [ownerTier]);
   const devices = useReportDevices();
   const printerProfile = usePrinterProfile();
   const header = useReceiptHeader();
@@ -600,34 +616,48 @@ function Reports({ today }: { today: string }) {
           <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{t("title")}</h1>
           <p className="text-sm text-muted-foreground">{t("subtitle")}</p>
         </div>
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
+        <div className="flex shrink-0 items-center gap-1">
+          {ownerTier && (
             <Button
               type="button"
               variant="ghost"
-              size="icon-pos"
-              className="rounded-xl data-[state=open]:bg-accent"
-              aria-label={t("title")}
+              size="sm"
+              className="h-9 gap-1.5 rounded-xl px-3 text-xs font-medium"
+              onClick={() => setPrefOpen(true)}
             >
-              <MoreVertical aria-hidden />
+              <SlidersHorizontal className="size-4" aria-hidden />
+              {t("prefModal.trigger")}
             </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuItem
-              className="min-h-11"
-              disabled={exportingPdf}
-              onSelect={() => void handleExportPdf()}
-            >
-              <FileText aria-hidden />
-              {t("exportPdf")}
-            </DropdownMenuItem>
-            <Can perm="DATA_EXPORT">
-              <DropdownMenuSeparator />
-              <ExportMenuItem kind="sales_by_product" period={period} />
-              <ExportMenuItem kind="stock_movements" period={period} />
-            </Can>
-          </DropdownMenuContent>
-        </DropdownMenu>
+          )}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-pos"
+                className="rounded-xl data-[state=open]:bg-accent"
+                aria-label={t("title")}
+              >
+                <MoreVertical aria-hidden />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem
+                className="min-h-11"
+                disabled={exportingPdf}
+                onSelect={() => void handleExportPdf()}
+              >
+                <FileText aria-hidden />
+                {t("exportPdf")}
+              </DropdownMenuItem>
+              <Can perm="DATA_EXPORT">
+                <DropdownMenuSeparator />
+                <ExportMenuItem kind="sales_by_product" period={period} />
+                <ExportMenuItem kind="stock_movements" period={period} />
+              </Can>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
       </header>
 
       <Card className="gap-3 p-4 shadow-sm">
@@ -832,6 +862,14 @@ function Reports({ today }: { today: string }) {
         onPrint={handlePrint}
       />
       <ReportPreviewDialog report={printPreview} onClose={() => setPrintPreview(null)} />
+      {ownerTier && (
+        <ReportsPreferenceModal
+          open={prefOpen}
+          onOpenChange={setPrefOpen}
+          value={prefValue}
+          onChange={handlePrefChange}
+        />
+      )}
     </section>
   );
 }

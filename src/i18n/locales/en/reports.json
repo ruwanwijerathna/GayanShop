@@ -151,5 +151,13 @@
     "payIn": "Pay in",
     "payOut": "Pay out",
     "variance": "Variance"
+  },
+  "prefModal": {
+    "trigger": "Preferences",
+    "title": "Report Preferences",
+    "description": "Adjust display threshold preference (saved locally for Owner and Support).",
+    "label": "Preference level",
+    "reset": "Reset (100)",
+    "done": "Done"
   }
 }

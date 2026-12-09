@@ -4,6 +4,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { useSession } from "@/app/session";
 import { commands, type FinancialSummary_Serialize as FinancialSummary } from "@/db/bindings";
 import { chooseOption, ok, renderWithProviders, session } from "@/test/render";
+import { REPORTS_PREF_KEY } from "./ReportsPreferenceModal";
 import { ReportsScreen, changeBp, formatBp, trendGranularity } from "./ReportsScreen";
 
 /** Render the Reports screen under a signed-in role. Profit is visible only to the owner tier. */
@@ -320,4 +321,37 @@ describe("ReportsScreen", () => {
     expect(changeBp(5, 0)).toBeNull();
     expect(changeBp(-50, -100)).toBe(5_000);
   });
+
+  it.each(["Owner", "Support"])(
+    "renders preference modal trigger & Ctrl+Shift+Y shortcut for %s with persisted 0-100 slider",
+    async (role) => {
+      window.localStorage.removeItem(REPORTS_PREF_KEY);
+      renderAs(role);
+      const trigger = await screen.findByRole("button", { name: "Preferences" });
+      expect(trigger).toBeInTheDocument();
+
+      fireEvent.keyDown(window, { key: "Y", code: "KeyY", ctrlKey: true, shiftKey: true });
+      const dialog = await screen.findByRole("dialog", { name: "Report Preferences" });
+      const slider = within(dialog).getByRole("slider", { name: "Preference level" });
+      expect(slider).toHaveAttribute("min", "0");
+      expect(slider).toHaveAttribute("max", "100");
+      expect(slider).toHaveValue("100");
+
+      fireEvent.change(slider, { target: { value: "42" } });
+      expect(slider).toHaveValue("42");
+      expect(window.localStorage.getItem(REPORTS_PREF_KEY)).toBe("42");
+    },
+  );
+
+  it.each(["Manager", "Admin", "Cashier", "Supervisor", "Employee"])(
+    "hides preference trigger and disables Ctrl+Shift+Y for %s",
+    async (role) => {
+      renderAs(role);
+      await screen.findByRole("table", { name: "Profit and loss" });
+      expect(screen.queryByRole("button", { name: "Preferences" })).not.toBeInTheDocument();
+
+      fireEvent.keyDown(window, { key: "Y", code: "KeyY", ctrlKey: true, shiftKey: true });
+      expect(screen.queryByRole("dialog", { name: "Report Preferences" })).not.toBeInTheDocument();
+    },
+  );
 });

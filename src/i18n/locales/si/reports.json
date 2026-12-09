@@ -151,5 +151,13 @@
     "payIn": "Pay in",
     "payOut": "Pay out",
     "variance": "වෙනස"
+  },
+  "prefModal": {
+    "trigger": "සැකසුම්",
+    "title": "වාර්තා සැකසුම්",
+    "description": "ප්‍රදර්ශන සීමාව සකසන්න (Owner සහ Support සඳහා පමණක් සුරැකේ).",
+    "label": "අගය",
+    "reset": "මුල් අගය (100)",
+    "done": "අවසන්"
   }
 }
