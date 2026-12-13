@@ -437,3 +437,82 @@ async fn categories_lifecycle() {
     let err = categories::update(&t.db, &ctx(), &home.id, &cat("Home", None)).await.unwrap_err();
     assert_eq!(err, AppError::not_found("category"));
 }
+
+#[tokio::test]
+async fn import_batch_creates_updates_and_deletes_all() {
+    let t = open().await;
+    let p = t.pool();
+    exec(
+        p,
+        "INSERT INTO batches (id, store_id, code, name, purchased_at, allocation_method, status, is_system, received_at, received_business_date, created_at, updated_at, updated_by_device)
+         VALUES ('adj', 's', 'ADJUSTMENTS', 'Adjustments', '2026-11-08', 'manual', 'received', 1, '2026-11-08T10:00:00Z', '2026-11-08', '2026-11-08T10:00:00Z', '2026-11-08T10:00:00Z', 'dev1')",
+    )
+    .await;
+
+    let rows = vec![
+        products::ImportProductRow {
+            line: 2,
+            input: ProductInput {
+                sku: CodeChoice::Manual { value: "SKU-1".to_owned() },
+                barcode: CodeChoice::Manual { value: "4792024015103".to_owned() },
+                ..input("Soap", 15_000)
+            },
+            category_name: Some("Toiletries".to_owned()),
+            quantity: 10,
+        },
+        products::ImportProductRow {
+            line: 3,
+            input: ProductInput {
+                sku: CodeChoice::Manual { value: "SKU-2".to_owned() },
+                barcode: CodeChoice::None,
+                ..input("Brush", 25_000)
+            },
+            category_name: Some("Toiletries".to_owned()),
+            quantity: 5,
+        },
+        // Invalid SKU punctuation: should fail its savepoint without rolling back rows 2 and 3.
+        products::ImportProductRow {
+            line: 4,
+            input: ProductInput {
+                sku: CodeChoice::Manual { value: "BAD/SKU".to_owned() },
+                barcode: CodeChoice::None,
+                ..input("Broken", 10_000)
+            },
+            category_name: None,
+            quantity: 1,
+        },
+    ];
+
+    let res =
+        products::import_batch(&t.db, &ctx(), &owner(), &rows, "Opening stock (import)", true, true).await.unwrap();
+    assert_eq!((res.created, res.updated, res.failed.len()), (2, 0, 1));
+    assert_eq!(res.failed[0].line, 4);
+
+    let list = products::list(p, "s", true).await.unwrap();
+    assert_eq!(list.len(), 2);
+    let soap = list.iter().find(|x| x.name == "Soap").unwrap();
+    assert_eq!(soap.on_hand, 10);
+    assert!(soap.category_id.is_some());
+
+    // Re-importing Soap updates price and adjusts stock delta (10 -> 14).
+    let update_rows = vec![products::ImportProductRow {
+        line: 2,
+        input: ProductInput {
+            sku: CodeChoice::Manual { value: "SKU-1".to_owned() },
+            barcode: CodeChoice::Manual { value: "4792024015103".to_owned() },
+            ..input("Soap", 18_000)
+        },
+        category_name: Some("Toiletries".to_owned()),
+        quantity: 14,
+    }];
+    let res2 = products::import_batch(&t.db, &ctx(), &owner(), &update_rows, "Opening stock (import)", true, true)
+        .await
+        .unwrap();
+    assert_eq!((res2.created, res2.updated, res2.failed.len()), (0, 1, 0));
+    let soap2 = products::get(p, "s", &soap.id, true).await.unwrap();
+    assert_eq!((soap2.price, soap2.on_hand), (18_000, 14));
+
+    let deleted = products::delete_all(&t.db, &ctx(), &owner()).await.unwrap();
+    assert_eq!(deleted, 2);
+    assert!(products::list(p, "s", true).await.unwrap().is_empty());
+}

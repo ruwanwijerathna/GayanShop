@@ -1,14 +1,16 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { Download, FileUp } from "lucide-react";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useSession } from "@/app/session";
 import { Button } from "@/components/ui/button";
-import type { Product_Serialize as Product } from "@/db/bindings";
-import { CommandError } from "@/db/client";
-import { useAdjustStock, useCategories, useProducts, useSaveCategory, useSaveProduct } from "@/db/hooks";
+import { commands, type ImportProductRow } from "@/db/bindings";
+import { CommandError, unwrap } from "@/db/client";
 import { translateError } from "@/i18n";
 import { hasPerm } from "@/lib/permissions";
 import { buildImport, IMPORT_COLUMNS, IMPORT_TEMPLATE, type ImportRow } from "./productImport";
+
+const IMPORT_BATCH_SIZE = 100;
 
 type Outcome = {
   created: number;
@@ -25,20 +27,17 @@ function downloadTemplate() {
   URL.revokeObjectURL(url);
 }
 
-/** Import products from a CSV file: pick, review the checked rows, then create or update them one by one. */
+/** Import products from a CSV file: pick, review the checked rows, then bulk-import in batches. */
 export function ProductImportPanel() {
   const { t, i18n } = useTranslation("products");
   const { session } = useSession();
+  const qc = useQueryClient();
   const canViewCost = hasPerm(session, "VIEW_COST");
-  const save = useSaveProduct();
-  const adjust = useAdjustStock();
-  const categories = useCategories();
-  const saveCategory = useSaveCategory();
-  const products = useProducts();
   const input = useRef<HTMLInputElement>(null);
   const [rows, setRows] = useState<ImportRow[] | null>(null);
   const [fileError, setFileError] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
 
   const valid = (rows ?? []).filter((r) => r.input !== null);
@@ -53,121 +52,53 @@ export function ProductImportPanel() {
   };
 
   const run = async () => {
-    setBusy(true);
-    const result: Outcome = { created: 0, updated: 0, failed: [] };
-
-    // Build category cache (case-insensitive name -> category_id)
-    const categoryCache = new Map<string, string>();
-    for (const c of categories.data ?? []) {
-      categoryCache.set(c.name.trim().toLowerCase(), c.id);
-    }
-
-    // Build index of existing products by barcode, SKU, and exact name (for products without barcode/SKU)
-    const existingByBarcode = new Map<string, Product>();
-    const existingBySku = new Map<string, Product>();
-    const existingByName = new Map<string, Product>();
-
-    for (const p of products.data ?? []) {
-      if (p.barcode) existingByBarcode.set(p.barcode.trim(), p);
-      if (p.sku) existingBySku.set(p.sku.trim().toLowerCase(), p);
-      if (!p.barcode && !p.sku) {
-        existingByName.set(p.name.trim().toLowerCase(), p);
-      }
-    }
-
+    const payload: ImportProductRow[] = [];
     for (const r of valid) {
       if (!r.input) continue;
-      try {
-        // Resolve category if row specified a category name
-        let categoryId = r.input.category_id;
-        if (r.categoryName && r.categoryName.trim() !== "") {
-          const catKey = r.categoryName.trim().toLowerCase();
-          const cached = categoryCache.get(catKey);
-          if (cached) {
-            categoryId = cached;
-          } else {
-            try {
-              const made = await saveCategory.mutateAsync({
-                id: null,
-                input: { name: r.categoryName.trim(), parent_id: null },
-              });
-              categoryId = made.id;
-              categoryCache.set(catKey, made.id);
-            } catch {
-              // Proceed without category if creation fails
-            }
-          }
-        }
-
-        const input = {
-          ...r.input,
-          category_id: categoryId,
-        };
-
-        // Match existing product by barcode, SKU, or (only when neither is specified) by name
-        const rawBarcode = input.barcode.mode === "manual" ? input.barcode.value.trim() : null;
-        const rawSku = input.sku.mode === "manual" ? input.sku.value.trim().toLowerCase() : null;
-        const nameKey = input.name.trim().toLowerCase();
-
-        let existing: Product | null = null;
-        if (rawBarcode) {
-          existing = existingByBarcode.get(rawBarcode) ?? null;
-        }
-        if (!existing && rawSku) {
-          existing = existingBySku.get(rawSku) ?? null;
-        }
-        if (!existing && !rawBarcode && !rawSku) {
-          existing = existingByName.get(nameKey) ?? null;
-        }
-
-        if (existing) {
-          // Update existing product
-          await save.mutateAsync({ id: existing.id, input });
-          result.updated += 1;
-
-          // Adjust stock to match target quantity if specified
-          const targetQty = r.quantity;
-          const currentQty = existing.on_hand;
-          const delta = targetQty - currentQty;
-          if (delta !== 0) {
-            await adjust
-              .mutateAsync({
-                input: { product_id: existing.id, qty_delta: delta, note: t("import.openingNote") },
-                approvalId: null,
-              })
-              .catch(() => undefined);
-          }
-        } else {
-          // Create new product
-          const saved = await save.mutateAsync({ id: null, input });
-          result.created += 1;
-
-          if (saved.barcode) existingByBarcode.set(saved.barcode.trim(), saved);
-          if (saved.sku) existingBySku.set(saved.sku.trim().toLowerCase(), saved);
-          if (!saved.barcode && !saved.sku) {
-            existingByName.set(saved.name.trim().toLowerCase(), saved);
-          }
-
-          if (r.quantity > 0) {
-            await adjust
-              .mutateAsync({
-                input: { product_id: saved.id, qty_delta: r.quantity, note: t("import.openingNote") },
-                approvalId: null,
-              })
-              .catch(() => undefined);
-          }
-        }
-      } catch (e) {
-        result.failed.push({
-          line: r.line,
-          message: e instanceof CommandError ? translateError(i18n.t, e.error) : t("import.unknownError"),
-        });
-      }
+      payload.push({
+        line: r.line,
+        input: r.input,
+        category_name: r.categoryName ?? null,
+        quantity: r.quantity,
+      });
     }
-    setBusy(false);
-    setOutcome(result);
-    setRows(null);
-    if (input.current) input.current.value = "";
+    if (payload.length === 0) return;
+
+    setBusy(true);
+    setProgress({ done: 0, total: payload.length });
+    const result: Outcome = { created: 0, updated: 0, failed: [] };
+    const openingNote = t("import.openingNote");
+
+    try {
+      for (let i = 0; i < payload.length; i += IMPORT_BATCH_SIZE) {
+        const chunk = payload.slice(i, i + IMPORT_BATCH_SIZE);
+        try {
+          const batchRes = await unwrap(commands.importProducts(chunk, openingNote));
+          result.created += batchRes.created;
+          result.updated += batchRes.updated;
+          for (const f of batchRes.failed) {
+            result.failed.push({ line: f.line, message: translateError(i18n.t, f.error) });
+          }
+        } catch (e) {
+          const message =
+            e instanceof CommandError ? translateError(i18n.t, e.error) : t("import.unknownError");
+          for (const row of chunk) {
+            result.failed.push({ line: row.line, message });
+          }
+        }
+        setProgress({ done: Math.min(i + chunk.length, payload.length), total: payload.length });
+      }
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ["catalog"] }),
+        qc.invalidateQueries({ queryKey: ["batches"] }),
+      ]);
+    } finally {
+      setBusy(false);
+      setProgress(null);
+      setOutcome(result);
+      setRows(null);
+      if (input.current) input.current.value = "";
+    }
   };
 
   return (
@@ -222,6 +153,26 @@ export function ProductImportPanel() {
           >
             {t("import.run", { count: valid.length })}
           </Button>
+          {busy && progress && (
+            <div className="flex flex-col gap-1.5" role="status">
+              <p className="text-xs font-medium text-muted-foreground">
+                {t("import.progress", { done: progress.done, total: progress.total })}
+              </p>
+              <div
+                role="progressbar"
+                aria-label={t("import.progress", { done: progress.done, total: progress.total })}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={Math.round((progress.done / progress.total) * 100)}
+                className="h-2.5 w-full overflow-hidden rounded-full bg-muted"
+              >
+                <div
+                  className="h-full rounded-full bg-primary transition-[width] motion-reduce:transition-none"
+                  style={{ width: `${Math.round((progress.done / progress.total) * 100)}%` }}
+                />
+              </div>
+            </div>
+          )}
         </div>
       )}
       {outcome && (

@@ -31,17 +31,37 @@ function useExportAction(kind: ExportKind, period: Period) {
       setChoosing(false);
     }
   };
-  return { start, busy: choosing || run.isPending, label: t(`export.kinds.${kind}`) };
+  return {
+    start,
+    busy: choosing || run.isPending,
+    exporting: run.isPending,
+    label: t(`export.kinds.${kind}`),
+  };
 }
 
 export function ExportButton({ kind, period }: { kind: ExportKind; period: Period }) {
-  const { start, busy, label } = useExportAction(kind, period);
+  const { t } = useTranslation("common");
+  const { start, busy, exporting, label } = useExportAction(kind, period);
   return (
     <Can perm="DATA_EXPORT">
-      <Button type="button" size="pos" variant="outline" disabled={busy} onClick={() => void start()}>
-        <FileDown aria-hidden />
-        {label}
-      </Button>
+      <div className="flex flex-col gap-2">
+        <Button type="button" size="pos" variant="outline" disabled={busy} onClick={() => void start()}>
+          <FileDown aria-hidden />
+          {label}
+        </Button>
+        {exporting && (
+          <div className="flex flex-col gap-1.5" role="status">
+            <p className="text-xs font-medium text-muted-foreground">{t("export.exporting")}</p>
+            <div
+              role="progressbar"
+              aria-label={t("export.exporting")}
+              className="h-2 w-full overflow-hidden rounded-full bg-muted"
+            >
+              <div className="h-full w-1/2 animate-pulse rounded-full bg-primary" />
+            </div>
+          </div>
+        )}
+      </div>
     </Can>
   );
 }

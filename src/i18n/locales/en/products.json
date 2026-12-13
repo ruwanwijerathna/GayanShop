@@ -180,6 +180,7 @@
       "quantityInvalid": "quantity must be a whole number"
     },
     "run": "Import {{count}} product(s)",
+    "progress": "Importing {{done}} of {{total}}…",
     "done": "Imported {{created}} product(s), updated {{updated}} product(s); {{failed}} failed.",
     "openingNote": "Opening stock (import)",
     "unknownError": "Could not save this row."

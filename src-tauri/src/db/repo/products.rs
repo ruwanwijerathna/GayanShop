@@ -697,18 +697,17 @@ fn changes(old: &ProductRow, new: &ProductRow) -> serde_json::Map<String, Value>
     m
 }
 
-pub async fn update(
-    db: &Db,
+pub async fn update_conn(
+    conn: &mut SqliteConnection,
     ctx: &WriteCtx,
     actor: &Actor,
     id: &str,
     input: &ProductInput,
     view_cost: bool,
 ) -> AppResult<Product> {
-    let mut tx = db.write().await?;
-    let old = get_conn(tx.conn(), &ctx.store_id, id).await?;
-    let c = clean(tx.conn(), &ctx.store_id, input).await?;
-    let (sku, barcode) = resolve_codes(tx.conn(), ctx, id, input).await?;
+    let old = get_conn(conn, &ctx.store_id, id).await?;
+    let c = clean(conn, &ctx.store_id, input).await?;
+    let (sku, barcode) = resolve_codes(conn, ctx, id, input).await?;
     // Without VIEW_COST the cost can be neither seen nor changed.
     let cost = match (view_cost, input.default_cost) {
         (true, Some(cost)) => cost,
@@ -738,17 +737,17 @@ pub async fn update(
     .bind(&ctx.device_id)
     .bind(id)
     .bind(&ctx.store_id)
-    .execute(tx.conn())
+    .execute(&mut *conn)
     .await?;
-    let new = get_conn(tx.conn(), &ctx.store_id, id).await?;
+    let new = get_conn(conn, &ctx.store_id, id).await?;
     let mut diff = changes(&old, &new);
     if !view_cost {
         diff.remove("default_cost");
     }
     if !diff.is_empty() {
-        outbox::enqueue_upsert(tx.conn(), "products", id, &ctx.now).await?;
+        outbox::enqueue_upsert(conn, "products", id, &ctx.now).await?;
         audit::record(
-            tx.conn(),
+            conn,
             &audit_ctx(ctx),
             AuditEntry {
                 action: AuditAction::PRODUCT_UPDATE,
@@ -761,7 +760,19 @@ pub async fn update(
         )
         .await?;
     }
-    let product = new.into_product(view_cost)?;
+    new.into_product(view_cost)
+}
+
+pub async fn update(
+    db: &Db,
+    ctx: &WriteCtx,
+    actor: &Actor,
+    id: &str,
+    input: &ProductInput,
+    view_cost: bool,
+) -> AppResult<Product> {
+    let mut tx = db.write().await?;
+    let product = update_conn(tx.conn(), ctx, actor, id, input, view_cost).await?;
     tx.commit().await?;
     Ok(product)
 }
@@ -831,6 +842,185 @@ pub async fn delete_all(db: &Db, ctx: &WriteCtx, actor: &Actor) -> AppResult<u32
     }
     tx.commit().await?;
     Ok(u32::try_from(rows.len()).unwrap_or(u32::MAX))
+}
+
+#[derive(Debug, Clone, Deserialize, specta::Type)]
+pub struct ImportProductRow {
+    pub line: u32,
+    pub input: ProductInput,
+    pub category_name: Option<String>,
+    pub quantity: i32,
+}
+
+#[derive(Debug, Clone, Serialize, specta::Type)]
+pub struct ImportProductFailure {
+    pub line: u32,
+    pub error: AppError,
+}
+
+#[derive(Debug, Clone, Serialize, specta::Type)]
+pub struct ImportProductsResult {
+    pub created: u32,
+    pub updated: u32,
+    pub failed: Vec<ImportProductFailure>,
+}
+
+/// Bulk-imports a batch of CSV product rows inside a single write transaction.
+/// Uses per-row SAVEPOINTs so one invalid row does not abort the rest of the batch.
+#[allow(clippy::too_many_arguments)]
+pub async fn import_batch(
+    db: &Db,
+    ctx: &WriteCtx,
+    actor: &Actor,
+    rows: &[ImportProductRow],
+    opening_note: &str,
+    view_cost: bool,
+    can_adjust: bool,
+) -> AppResult<ImportProductsResult> {
+    use std::collections::HashMap;
+
+    let mut tx = db.write().await?;
+
+    let cat_rows: Vec<(String, String)> =
+        sqlx::query_as("SELECT id, LOWER(TRIM(name)) FROM categories WHERE store_id = ?1 AND deleted_at IS NULL")
+            .bind(&ctx.store_id)
+            .fetch_all(tx.conn())
+            .await?;
+    let mut categories: HashMap<String, String> = HashMap::with_capacity(cat_rows.len());
+    for (id, name_key) in cat_rows {
+        categories.insert(name_key, id);
+    }
+
+    let prod_rows: Vec<(String, String, String, String, i64)> = sqlx::query_as(
+        "SELECT p.id, LOWER(TRIM(p.name)), TRIM(COALESCE(p.sku, '')), LOWER(TRIM(COALESCE(p.barcode, ''))),
+                COALESCE(sl.on_hand, 0)
+         FROM products p
+         LEFT JOIN stock_levels sl ON sl.product_id = p.id
+         WHERE p.store_id = ?1 AND p.deleted_at IS NULL",
+    )
+    .bind(&ctx.store_id)
+    .fetch_all(tx.conn())
+    .await?;
+
+    let mut by_barcode: HashMap<String, (String, i64)> = HashMap::new();
+    let mut by_sku: HashMap<String, (String, i64)> = HashMap::new();
+    let mut by_name: HashMap<String, (String, i64)> = HashMap::new();
+    for (id, name_key, sku, barcode_lower, on_hand) in prod_rows {
+        let has_barcode = !barcode_lower.is_empty();
+        let has_sku = !sku.is_empty();
+        if has_barcode {
+            by_barcode.insert(barcode_lower, (id.clone(), on_hand));
+        }
+        if has_sku {
+            by_sku.insert(sku.to_lowercase(), (id.clone(), on_hand));
+        }
+        if !has_barcode && !has_sku {
+            by_name.insert(name_key, (id, on_hand));
+        }
+    }
+
+    let mut created: u32 = 0;
+    let mut updated: u32 = 0;
+    let mut failed: Vec<ImportProductFailure> = Vec::new();
+    let stock_write =
+        inventory::Write { reason: StockReason::Adjustment, ref_type: "csv_import", note: Some(opening_note) };
+
+    for row in rows {
+        sqlx::query("SAVEPOINT sp_import_row").execute(tx.conn()).await?;
+
+        let mut input = row.input.clone();
+        if let Some(cat_name) = row.category_name.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+            let key = cat_name.to_lowercase();
+            if let Some(cid) = categories.get(&key) {
+                input.category_id = Some(cid.clone());
+            } else if let Ok(cid) = crate::db::repo::categories::create_conn(
+                tx.conn(),
+                ctx,
+                &crate::db::repo::categories::CategoryInput { name: cat_name.to_string(), parent_id: None },
+            )
+            .await
+            {
+                categories.insert(key, cid.clone());
+                input.category_id = Some(cid);
+            }
+        }
+
+        let raw_barcode = match &input.barcode {
+            CodeChoice::Manual { value } => {
+                let t = value.trim().to_lowercase();
+                if t.is_empty() { None } else { Some(t) }
+            }
+            _ => None,
+        };
+        let raw_sku = match &input.sku {
+            CodeChoice::Manual { value } => {
+                let t = value.trim().to_lowercase();
+                if t.is_empty() { None } else { Some(t) }
+            }
+            _ => None,
+        };
+        let name_key = input.name.trim().to_lowercase();
+
+        let existing =
+            raw_barcode
+                .as_ref()
+                .and_then(|b| by_barcode.get(b).cloned())
+                .or_else(|| raw_sku.as_ref().and_then(|s| by_sku.get(s).cloned()))
+                .or_else(|| {
+                    if raw_barcode.is_none() && raw_sku.is_none() { by_name.get(&name_key).cloned() } else { None }
+                });
+
+        let row_res: AppResult<bool> = match existing {
+            Some((existing_id, current_qty)) => {
+                match update_conn(tx.conn(), ctx, actor, &existing_id, &input, view_cost).await {
+                    Ok(_) => {
+                        let delta = i64::from(row.quantity) - current_qty;
+                        if can_adjust && delta != 0 {
+                            let _ = inventory::apply(tx.conn(), ctx, actor, &existing_id, delta, &stock_write).await;
+                        }
+                        Ok(false)
+                    }
+                    Err(e) => Err(e),
+                }
+            }
+            None => match create_conn(tx.conn(), ctx, actor, &input, view_cost).await {
+                Ok(new_id) => {
+                    let qty = i64::from(row.quantity);
+                    if can_adjust && qty > 0 {
+                        let _ = inventory::apply(tx.conn(), ctx, actor, &new_id, qty, &stock_write).await;
+                    }
+                    if let Some(b) = raw_barcode {
+                        by_barcode.insert(b, (new_id.clone(), qty));
+                    }
+                    if let Some(s) = raw_sku {
+                        by_sku.insert(s, (new_id.clone(), qty));
+                    }
+                    Ok(true)
+                }
+                Err(e) => Err(e),
+            },
+        };
+
+        match row_res {
+            Ok(is_new) => {
+                sqlx::query("RELEASE SAVEPOINT sp_import_row").execute(tx.conn()).await?;
+                if is_new {
+                    created += 1;
+                } else {
+                    updated += 1;
+                }
+            }
+            Err(e) => {
+                sqlx::query("ROLLBACK TO SAVEPOINT sp_import_row; RELEASE SAVEPOINT sp_import_row")
+                    .execute(tx.conn())
+                    .await?;
+                failed.push(ImportProductFailure { line: row.line, error: e });
+            }
+        }
+    }
+
+    tx.commit().await?;
+    Ok(ImportProductsResult { created, updated, failed })
 }
 
 #[cfg(test)]

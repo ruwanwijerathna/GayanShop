@@ -298,6 +298,23 @@ export function useDeleteAllProducts() {
   return useCatalogMutation(() => unwrap(commands.deleteAllProducts()));
 }
 
+export function useImportProducts() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      rows,
+      openingNote,
+    }: {
+      rows: Parameters<typeof commands.importProducts>[0];
+      openingNote: string;
+    }) => unwrap(commands.importProducts(rows, openingNote)),
+    onSuccess: async () => {
+      await qc.invalidateQueries({ queryKey: ["catalog"] });
+      await qc.invalidateQueries({ queryKey: ["batches"] });
+    },
+  });
+}
+
 export function useSaveCategory() {
   return useCatalogMutation(({ id, input }: { id: string | null; input: CategoryInput }) =>
     unwrap(id === null ? commands.createCategory(input) : commands.updateCategory(id, input)),

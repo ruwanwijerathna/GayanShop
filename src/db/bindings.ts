@@ -63,6 +63,7 @@ export const commands = {
 	updateProduct: (id: string, input: ProductInput_Deserialize) => typedError<Product_Serialize, AppError>(__TAURI_INVOKE("update_product", { id, input })),
 	deleteProduct: (id: string) => typedError<null, AppError>(__TAURI_INVOKE("delete_product", { id })),
 	deleteAllProducts: () => typedError<number, AppError>(__TAURI_INVOKE("delete_all_products")),
+	importProducts: (rows: ImportProductRow_Deserialize[], openingNote: string) => typedError<ImportProductsResult, AppError>(__TAURI_INVOKE("import_products", { rows, openingNote })),
 	/**  Products → "Short barcodes": an 8-digit in-store barcode for each listed product that has none. */
 	assignInStoreBarcodes: (productIds: string[]) => typedError<AssignedBarcodes, AppError>(__TAURI_INVOKE("assign_in_store_barcodes", { productIds })),
 	/**  Type-ahead search (English names, SKUs, barcodes; Sinhala names by substring). */
@@ -1614,6 +1615,33 @@ export type HourlySalesRow = {
 	hour: number,
 	sales_count: number,
 	net_sales: number,
+};
+
+export type ImportProductFailure = {
+	line: number,
+	error: AppError,
+};
+
+export type ImportProductRow = ImportProductRow_Serialize | ImportProductRow_Deserialize;
+
+export type ImportProductRow_Deserialize = {
+	line: number,
+	input: ProductInput_Deserialize,
+	category_name?: string | null,
+	quantity: number,
+};
+
+export type ImportProductRow_Serialize = {
+	line: number,
+	input: ProductInput_Serialize,
+	category_name: string | null,
+	quantity: number,
+};
+
+export type ImportProductsResult = {
+	created: number,
+	updated: number,
+	failed: ImportProductFailure[],
 };
 
 /**  A backup file, checked. */

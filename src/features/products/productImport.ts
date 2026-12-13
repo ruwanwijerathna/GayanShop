@@ -3,10 +3,10 @@
 import type { ProductInput } from "@/db/bindings";
 import { parseMajor } from "@/lib/money";
 
-export const IMPORT_COLUMNS = ["name", "price", "cost", "sku", "barcode", "quantity"] as const;
+export const IMPORT_COLUMNS = ["name", "price", "cost", "category", "sku", "barcode", "quantity"] as const;
 export type ImportColumn = (typeof IMPORT_COLUMNS)[number];
 
-export const IMPORT_TEMPLATE = `${IMPORT_COLUMNS.join(",")}\nSunlight Soap 100g,150.00,110.00,,,50\n`;
+export const IMPORT_TEMPLATE = `${IMPORT_COLUMNS.join(",")}\nSunlight Soap 100g,150.00,110.00,Toiletries,,,50\n`;
 
 export type ImportIssue = "nameMissing" | "priceInvalid" | "costInvalid" | "quantityInvalid";
 

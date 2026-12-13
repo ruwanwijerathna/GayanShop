@@ -92,6 +92,7 @@
     },
     "done_one": "Exported {{count}} row to {{path}}",
     "done_other": "Exported {{count}} rows to {{path}}",
+    "exporting": "Exporting CSV…",
     "failed": "The export failed."
   },
   "printerSelect": {

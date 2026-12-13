@@ -6,7 +6,9 @@ use tauri::{AppHandle, State};
 use super::{emit_changed, session, store_id, write_ctx};
 use crate::auth::guard::{Actor, require};
 use crate::db::repo::categories::{self, Category, CategoryInput};
-use crate::db::repo::products::{self, AssignedBarcodes, Product, ProductInput, ProductSummary};
+use crate::db::repo::products::{
+    self, AssignedBarcodes, ImportProductRow, ImportProductsResult, Product, ProductInput, ProductSummary,
+};
 use crate::domain::permissions::Perm;
 use crate::error::AppResult;
 use crate::state::AppState;
@@ -110,6 +112,23 @@ pub async fn delete_all_products(app: AppHandle, state: State<'_, AppState>) -> 
     let count = products::delete_all(&state.db, &write_ctx(&state)?, &actor).await?;
     emit_changed(&app, &["products", "stock_movements", "stock_layers", "audit_logs"]);
     Ok(count)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn import_products(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    rows: Vec<ImportProductRow>,
+    opening_note: String,
+) -> AppResult<ImportProductsResult> {
+    let (actor, view_cost) = manager(&state)?;
+    let can_adjust = session(&state)?.perms.has(Perm::STOCK_ADJUST);
+    let result =
+        products::import_batch(&state.db, &write_ctx(&state)?, &actor, &rows, &opening_note, view_cost, can_adjust)
+            .await?;
+    emit_changed(&app, &["products", "categories", "stock_movements", "stock_layers", "audit_logs"]);
+    Ok(result)
 }
 
 /// Products → "Short barcodes": an 8-digit in-store barcode for each listed product that has none.

@@ -92,6 +92,7 @@
     },
     "done_one": "පේළි {{count}}ක් {{path}} වෙත Export කරන ලදී",
     "done_other": "පේළි {{count}}ක් {{path}} වෙත Export කරන ලදී",
+    "exporting": "CSV Export කරමින් පවතී…",
     "failed": "Export අසාර්ථක විය."
   },
   "printerSelect": {

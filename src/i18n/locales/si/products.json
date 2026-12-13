@@ -180,6 +180,7 @@
       "quantityInvalid": "quantity පූර්ණ සංඛ්‍යාවක් විය යුතුය"
     },
     "run": "භාණ්ඩ {{count}} ක් Import කරන්න",
+    "progress": "{{total}} න් {{done}} ක් Import කරමින් පවතී…",
     "done": "භාණ්ඩ {{created}} ක් Import කළා, {{updated}} ක් යාවත්කාලීන කළා; {{failed}} ක් අසාර්ථකයි.",
     "openingNote": "ආරම්භක තොගය (Import)",
     "unknownError": "මෙම පේළිය සුරැකීමට නොහැකි විය."

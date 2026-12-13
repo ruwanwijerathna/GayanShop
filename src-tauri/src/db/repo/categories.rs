@@ -107,9 +107,8 @@ async fn validate(
     Ok((name, parent_id))
 }
 
-pub async fn create(db: &Db, ctx: &WriteCtx, input: &CategoryInput) -> AppResult<Category> {
-    let mut tx = db.write().await?;
-    let (name, parent_id) = validate(tx.conn(), &ctx.store_id, None, input).await?;
+pub async fn create_conn(conn: &mut SqliteConnection, ctx: &WriteCtx, input: &CategoryInput) -> AppResult<String> {
+    let (name, parent_id) = validate(conn, &ctx.store_id, None, input).await?;
     let id = new_id();
     sqlx::query(
         "INSERT INTO categories (id, store_id, name, parent_id, created_at, updated_at, updated_by_device)
@@ -121,9 +120,15 @@ pub async fn create(db: &Db, ctx: &WriteCtx, input: &CategoryInput) -> AppResult
     .bind(parent_id.as_deref())
     .bind(&ctx.now)
     .bind(&ctx.device_id)
-    .execute(tx.conn())
+    .execute(&mut *conn)
     .await?;
-    outbox::enqueue_upsert(tx.conn(), "categories", &id, &ctx.now).await?;
+    outbox::enqueue_upsert(conn, "categories", &id, &ctx.now).await?;
+    Ok(id)
+}
+
+pub async fn create(db: &Db, ctx: &WriteCtx, input: &CategoryInput) -> AppResult<Category> {
+    let mut tx = db.write().await?;
+    let id = create_conn(tx.conn(), ctx, input).await?;
     let created = get(tx.conn(), &ctx.store_id, &id).await?;
     tx.commit().await?;
     Ok(created)
