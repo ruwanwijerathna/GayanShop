@@ -391,6 +391,7 @@ describe("App sidebar", () => {
     renderWithProviders(<App />);
     expect(await screen.findByRole("link", { name: "POS Terminal" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Products & Stock" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Staff" })).toBeInTheDocument();
     // Counter and Cash are the Owner's alone, whatever the role's permissions (a Cashier holds CASH_SESSION_MANAGE).
     for (const hidden of [
       "Counter",
@@ -400,13 +401,11 @@ describe("App sidebar", () => {
       "Reports",
       "Expenses",
       "Audit log",
-      "Staff",
       "Settings",
       "Stock",
     ]) {
       expect(screen.queryByRole("link", { name: hidden })).not.toBeInTheDocument();
     }
-    expect(screen.queryByText("Management & Reports")).not.toBeInTheDocument();
     expect(screen.queryByText("System")).not.toBeInTheDocument();
   });
 

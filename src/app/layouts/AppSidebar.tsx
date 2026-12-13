@@ -101,7 +101,7 @@ const GROUPS: NavGroup[] = [
     items: [
       { to: "/reports", label: "nav.reports", Icon: BarChart3, perm: ["REPORT_SALES"] },
       { to: "/expenses", label: "nav.expenses", Icon: Receipt, perm: ["EXPENSE_MANAGE"] },
-      { to: "/staff", label: "nav.staff", Icon: Users, perm: ["USER_MANAGE"] },
+      { to: "/staff", label: "nav.staff", Icon: Users },
       { to: "/audit", label: "nav.audit", Icon: ShieldCheck, ownerOnly: true },
     ],
   },

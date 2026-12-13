@@ -355,6 +355,54 @@ pub async fn update(db: &Db, ctx: &WriteCtx, actor: &Actor, id: &str, input: &St
     Ok(after)
 }
 
+/// Non-owner self-update: only display name and UI language may change; role, overrides and status stay as stored.
+pub async fn update_self(
+    db: &Db,
+    ctx: &WriteCtx,
+    actor: &Actor,
+    id: &str,
+    input: &StaffInput,
+) -> AppResult<StaffMember> {
+    let name = input.display_name.split_whitespace().collect::<Vec<_>>().join(" ");
+    if name.is_empty() || name.chars().count() > NAME_MAX {
+        return Err(AppError::validation("STAFF_NAME_INVALID", format!("1–{NAME_MAX} characters")));
+    }
+    if !matches!(input.ui_language.as_str(), "en" | "si") {
+        return Err(AppError::validation("LANGUAGE_INVALID", input.ui_language.clone()));
+    }
+    let mut tx = db.write().await?;
+    let conn = tx.conn();
+    let before = member(conn, id).await?;
+    sqlx::query(
+        "UPDATE staff SET display_name = ?1, ui_language = ?2, updated_at = ?3, updated_by_device = ?4, version = version + 1
+         WHERE id = ?5",
+    )
+    .bind(&name)
+    .bind(&input.ui_language)
+    .bind(&ctx.now)
+    .bind(&ctx.device_id)
+    .bind(id)
+    .execute(&mut *conn)
+    .await?;
+    let after = member(conn, id).await?;
+    audit::record(
+        conn,
+        &audit_ctx(ctx),
+        AuditEntry {
+            action: AuditAction::USER_UPDATE,
+            staff_id: Some(&actor.staff_id),
+            approved_by: None,
+            entity_type: Some("staff"),
+            entity_id: Some(id),
+            metadata: json!({ "before": audit_view(&before), "after": audit_view(&after) }),
+        },
+    )
+    .await?;
+    outbox::enqueue_upsert(conn, "staff", id, &ctx.now).await?;
+    tx.commit().await?;
+    Ok(after)
+}
+
 /// Set a new PIN (the staff member forgot theirs) and lift any lockout on this counter.
 pub async fn reset_pin(
     db: &Db,

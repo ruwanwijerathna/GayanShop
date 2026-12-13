@@ -247,3 +247,25 @@ async fn the_list_never_exposes_pin_hashes() {
     assert!(!json.contains("argon2") && !json.contains("pin_hash"));
     assert_eq!(staff::list(t.pool()).await.unwrap().len(), 3);
 }
+
+#[tokio::test]
+async fn self_update_only_changes_name_and_language() {
+    let t = till().await;
+    let owner_role = role(&t, "Owner").await;
+    let cashier_actor = gayanshop_lib::auth::guard::Actor { staff_id: CASHIER.into(), approved_by: None };
+    let attempt = StaffInput {
+        display_name: "Kasun Updated".into(),
+        role_id: owner_role,
+        ui_language: "si".into(),
+        grants: vec![Perm::USER_MANAGE],
+        denies: vec![],
+        max_discount_bp: Some(9_000),
+        is_active: false,
+    };
+    let updated = staff::update_self(&t.t.db, &t.ctx(), &cashier_actor, CASHIER, &attempt).await.unwrap();
+    assert_eq!(updated.display_name, "Kasun Updated");
+    assert_eq!(updated.ui_language, "si");
+    assert_eq!(updated.role_name, "Cashier", "role cannot be escalated via self-update");
+    assert!(updated.is_active, "status cannot be changed via self-update");
+    assert!(updated.grants.is_empty(), "grants cannot be added via self-update");
+}

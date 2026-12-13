@@ -1,9 +1,20 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useEffect } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { useSession } from "@/app/session";
 import { commands, type Role, type StaffMember_Serialize as StaffMember } from "@/db/bindings";
-import { err, ok, renderWithProviders } from "@/test/render";
+import { err, ok, renderWithProviders, session } from "@/test/render";
 import { parseLimit, StaffScreen } from "./StaffScreen";
+
+function renderAs(role = "Owner", staffId = "s1") {
+  function Boot() {
+    const { setSession } = useSession();
+    useEffect(() => setSession(session({ staff_id: staffId, role_name: role })), [setSession]);
+    return <StaffScreen />;
+  }
+  return renderWithProviders(<Boot />);
+}
 
 vi.mock("@/db/bindings", () => ({
   commands: {
@@ -96,21 +107,21 @@ const SALES = {
 
 describe("StaffScreen", () => {
   it("lists staff with role, language and status", async () => {
-    renderWithProviders(<StaffScreen />);
+    renderAs("Owner", "s1");
     const row = (await screen.findByText("Kasun")).closest("tr");
     expect(row).not.toBeNull();
     if (row) expect(within(row).getByText("Sinhala")).toBeInTheDocument();
   });
 
   it("shows each person's staff number", async () => {
-    renderWithProviders(<StaffScreen />);
+    renderAs("Owner", "s1");
     const row = (await screen.findByText("Kasun")).closest("tr");
     expect(row).not.toBeNull();
     if (row) expect(within(row).getByText("2")).toBeInTheDocument();
   });
 
   it("opens a daily sales chart with week, month and year cards from the row's ⋮ menu", async () => {
-    renderWithProviders(<StaffScreen />);
+    renderAs("Owner", "s1");
     await rowAction("Kasun", "Sales performance");
     const dialog = await screen.findByRole("dialog", { name: /Kasun: sales performance/ });
     await waitFor(() => expect(commands.staffSales).toHaveBeenCalledWith("s2"));
@@ -127,14 +138,14 @@ describe("StaffScreen", () => {
     vi.mocked(commands.staffSales).mockImplementation(() =>
       err({ kind: "VALIDATION", code: "STAFF_NOT_FOUND", detail: "" }),
     );
-    renderWithProviders(<StaffScreen />);
+    renderAs("Owner", "s1");
     await rowAction("Kasun", "Sales performance");
     const dialog = await screen.findByRole("dialog");
     expect(await within(dialog).findByRole("alert")).toHaveTextContent("no longer exists");
   });
 
   it("adds a cashier with a PIN and confirmed PIN", async () => {
-    renderWithProviders(<StaffScreen />);
+    renderAs("Owner", "s1");
     const add = await screen.findByRole("button", { name: "Add staff" });
     await waitFor(() => expect(add).toBeEnabled());
     fireEvent.click(add);
@@ -160,7 +171,7 @@ describe("StaffScreen", () => {
   });
 
   it("locks the role and active switch of the last Owner", async () => {
-    renderWithProviders(<StaffScreen />);
+    renderAs("Owner", "s1");
     await rowAction("Gayan", "Edit");
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByLabelText("Role")).toBeDisabled();
@@ -172,7 +183,7 @@ describe("StaffScreen", () => {
     vi.mocked(commands.updateStaff).mockImplementation(() =>
       err({ kind: "VALIDATION", code: "OWNER_ROLE_OWNER_ONLY", detail: "" }),
     );
-    renderWithProviders(<StaffScreen />);
+    renderAs("Owner", "s1");
     await rowAction("Kasun", "Edit");
     const dialog = await screen.findByRole("dialog");
     fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
@@ -180,7 +191,7 @@ describe("StaffScreen", () => {
   });
 
   it("resets a PIN", async () => {
-    renderWithProviders(<StaffScreen />);
+    renderAs("Owner", "s1");
     await rowAction("Kasun", "Edit");
     const dialog = await screen.findByRole("dialog");
     fireEvent.click(within(dialog).getByRole("button", { name: "Reset PIN" }));
@@ -191,7 +202,7 @@ describe("StaffScreen", () => {
   });
 
   it("filters staff by search query", async () => {
-    renderWithProviders(<StaffScreen />);
+    renderAs("Owner", "s1");
     expect(await screen.findByText("Gayan")).toBeInTheDocument();
     expect(screen.getByText("Kasun")).toBeInTheDocument();
 
@@ -203,7 +214,7 @@ describe("StaffScreen", () => {
   });
 
   it("switches to roles tab and displays permission matrix", async () => {
-    renderWithProviders(<StaffScreen />);
+    renderAs("Owner", "s1");
     const rolesTab = await screen.findByRole("tab", { name: "Roles & permissions" });
     await userEvent.click(rolesTab);
 
@@ -214,7 +225,7 @@ describe("StaffScreen", () => {
   });
 
   it("deactivates a staff member from the list switch and refuses for the last Owner", async () => {
-    renderWithProviders(<StaffScreen />);
+    renderAs("Owner", "s1");
     expect(await screen.findByRole("switch", { name: "Deactivate Gayan" })).toBeDisabled();
     fireEvent.click(await screen.findByRole("switch", { name: "Deactivate Kasun" }));
     await waitFor(() =>
@@ -226,14 +237,14 @@ describe("StaffScreen", () => {
   });
 
   it("shows an empty state when no staff match the filters", async () => {
-    renderWithProviders(<StaffScreen />);
+    renderAs("Owner", "s1");
     await screen.findByText("Kasun");
     fireEvent.change(screen.getByLabelText("Search by name or role"), { target: { value: "zzz" } });
     expect(screen.getByText("No staff match your filters.")).toBeInTheDocument();
   });
 
   it("closes the editor with Cancel without saving", async () => {
-    renderWithProviders(<StaffScreen />);
+    renderAs("Owner", "s1");
     await rowAction("Kasun", "Edit");
     const dialog = await screen.findByRole("dialog");
     fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
@@ -248,4 +259,49 @@ describe("StaffScreen", () => {
     expect(parseLimit("101")).toBeUndefined();
     expect(parseLimit("x")).toBeUndefined();
   });
+
+  it.each(["Cashier", "Manager", "Support"])(
+    "hides Owner accounts, hides Add staff, disables status switches, and allows %s to edit only self",
+    async (role) => {
+      const NIMAL = member({
+        id: "s3",
+        display_name: "Nimal",
+        role_id: "r_cash",
+        role_name: "Cashier",
+        is_owner: false,
+        last_owner: false,
+        staff_no: 3,
+      });
+      vi.mocked(commands.listStaff).mockImplementation(() => ok([member({}), KASUN, NIMAL]));
+
+      renderAs(role, "s2");
+      expect(await screen.findByText("Kasun")).toBeInTheDocument();
+      expect(screen.getByText("Nimal")).toBeInTheDocument();
+
+      // Owner account is hidden for non-owners
+      expect(screen.queryByText("Gayan")).not.toBeInTheDocument();
+      // Add staff is hidden
+      expect(screen.queryByRole("button", { name: "Add staff" })).not.toBeInTheDocument();
+      // Status switches are disabled
+      expect(screen.getByRole("switch", { name: "Deactivate Kasun" })).toBeDisabled();
+      expect(screen.getByRole("switch", { name: "Deactivate Nimal" })).toBeDisabled();
+      // Other staff rows have no Actions menu, while own row does
+      expect(screen.queryByRole("button", { name: "Actions for Nimal" })).not.toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Actions for Kasun" })).toBeInTheDocument();
+
+      // Editing own row disables role & active switch, while allowing name & PIN edit
+      await rowAction("Kasun", "Edit");
+      const dialog = await screen.findByRole("dialog");
+      expect(within(dialog).getByLabelText("Role")).toBeDisabled();
+      expect(within(dialog).getByLabelText("Can log in")).toBeDisabled();
+      fireEvent.change(within(dialog).getByLabelText("Name"), { target: { value: "Kasun Silva" } });
+      fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+      await waitFor(() =>
+        expect(commands.updateStaff).toHaveBeenCalledWith(
+          "s2",
+          expect.objectContaining({ display_name: "Kasun Silva" }),
+        ),
+      );
+    },
+  );
 });

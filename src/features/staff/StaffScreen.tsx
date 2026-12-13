@@ -186,6 +186,9 @@ type Tab = "staff" | "roles";
 /** Staff management (doc §3.5; `USER_MANAGE`). Modern team overview with shadcn data table. */
 export function StaffScreen() {
   const { t } = useTranslation("staff");
+  const { session } = useSession();
+  const owner = isOwner(session);
+  const selfId = session?.staff_id ?? null;
   const staff = useStaffList();
   const roles = useRoles();
   const update = useUpdateStaff();
@@ -194,12 +197,16 @@ export function StaffScreen() {
   const [editing, setEditing] = React.useState<StaffMember | "new" | null>(null);
   const [viewingSales, setViewingSales] = React.useState<StaffMember | null>(null);
 
-  const list = staff.data ?? [];
+  const list = React.useMemo(
+    () => (staff.data ?? []).filter((m) => owner || m.role_name !== OWNER_ROLE),
+    [staff.data, owner],
+  );
   const rolesList = roles.data ?? [];
   const loading = staff.isLoading;
   const activeCount = list.filter((s) => s.is_active).length;
 
   const handleToggleActive = (member: StaffMember, nextActive: boolean) => {
+    if (!owner) return;
     if (member.last_owner && !nextActive) {
       toast.error(t("lastOwnerCannotDeactivate"));
       return;
@@ -230,10 +237,12 @@ export function StaffScreen() {
           <h1 className="text-2xl font-semibold tracking-tight">{t("title")}</h1>
           <p className="text-sm text-muted-foreground">{t("subtitle")}</p>
         </div>
-        <Button size="pos" className="gap-2" onClick={() => setEditing("new")} disabled={!roles.data}>
-          <UserPlus aria-hidden className="size-4" />
-          <span>{t("add")}</span>
-        </Button>
+        {owner && (
+          <Button size="pos" className="gap-2" onClick={() => setEditing("new")} disabled={!roles.data}>
+            <UserPlus aria-hidden className="size-4" />
+            <span>{t("add")}</span>
+          </Button>
+        )}
       </div>
 
       <div className="grid gap-4 sm:grid-cols-3">
@@ -268,6 +277,8 @@ export function StaffScreen() {
             data={list}
             roles={rolesList}
             loading={loading}
+            owner={owner}
+            selfId={selfId}
             onEdit={(m) => setEditing(m)}
             onViewSales={(m) => setViewingSales(m)}
             onToggleActive={handleToggleActive}
@@ -332,12 +343,23 @@ interface StaffDataTableProps {
   data: StaffMember[];
   roles: Role[];
   loading: boolean;
+  owner: boolean;
+  selfId: string | null;
   onEdit: (member: StaffMember) => void;
   onViewSales: (member: StaffMember) => void;
   onToggleActive: (member: StaffMember, nextActive: boolean) => void;
 }
 
-function StaffDataTable({ data, roles, loading, onEdit, onViewSales, onToggleActive }: StaffDataTableProps) {
+function StaffDataTable({
+  data,
+  roles,
+  loading,
+  owner,
+  selfId,
+  onEdit,
+  onViewSales,
+  onToggleActive,
+}: StaffDataTableProps) {
   const { t } = useTranslation("staff");
   const [sorting, setSorting] = React.useState<SortingState>([]);
   const [query, setQuery] = React.useState("");
@@ -494,7 +516,7 @@ function StaffDataTable({ data, roles, loading, onEdit, onViewSales, onToggleAct
             <div className="flex items-center gap-2">
               <Switch
                 checked={m.is_active}
-                disabled={m.last_owner}
+                disabled={m.last_owner || !owner}
                 onCheckedChange={(c) => onToggleActive(m, c)}
                 aria-label={t(m.is_active ? "toggle.deactivate" : "toggle.activate", {
                   name: m.display_name,
@@ -512,6 +534,8 @@ function StaffDataTable({ data, roles, loading, onEdit, onViewSales, onToggleAct
         header: () => <div className="text-right font-semibold">{t("columns.actions")}</div>,
         cell: ({ row }) => {
           const m = row.original;
+          const canManageRow = owner || m.id === selfId;
+          if (!canManageRow) return null;
           return (
             <div className="flex justify-end">
               <DropdownMenu>
@@ -542,7 +566,7 @@ function StaffDataTable({ data, roles, loading, onEdit, onViewSales, onToggleAct
         },
       },
     ],
-    [t, onEdit, onViewSales, onToggleActive],
+    [t, owner, selfId, onEdit, onViewSales, onToggleActive],
   );
 
   // eslint-disable-next-line react-hooks/incompatible-library
@@ -845,6 +869,7 @@ function StaffDialog({
   const [confirmNewPin, setConfirmNewPin] = React.useState("");
 
   const locked = member?.last_owner === true;
+  const selfEditOnly = Boolean(member) && !isOwner(session);
   const pending = create.isPending || update.isPending || resetPin.isPending;
   const error = [create.error, update.error, resetPin.error].find((e) => e instanceof CommandError);
   const minDigits = minPin(roles, roleId);
@@ -934,7 +959,7 @@ function StaffDialog({
               <SelectField
                 id="staff-role"
                 value={roleId}
-                disabled={locked}
+                disabled={locked || selfEditOnly}
                 onValueChange={setRoleId}
                 aria-describedby={locked ? "staff-locked" : undefined}
                 options={assignable.map((r) => ({ value: r.id, label: r.name }))}
@@ -1057,7 +1082,7 @@ function StaffDialog({
               <Switch
                 id="staff-active"
                 checked={active}
-                disabled={locked}
+                disabled={locked || selfEditOnly}
                 onCheckedChange={setActive}
                 aria-label={t("form.activeLabel")}
               />
