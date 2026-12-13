@@ -961,14 +961,13 @@ pub async fn import_batch(
         };
         let name_key = input.name.trim().to_lowercase();
 
-        let existing =
-            raw_barcode
-                .as_ref()
-                .and_then(|b| by_barcode.get(b).cloned())
-                .or_else(|| raw_sku.as_ref().and_then(|s| by_sku.get(s).cloned()))
-                .or_else(|| {
-                    if raw_barcode.is_none() && raw_sku.is_none() { by_name.get(&name_key).cloned() } else { None }
-                });
+        let existing = if let Some(b) = raw_barcode.as_ref() {
+            by_barcode.get(b).cloned()
+        } else if let Some(s) = raw_sku.as_ref() {
+            by_sku.get(s).cloned()
+        } else {
+            by_name.get(&name_key).cloned()
+        };
 
         let row_res: AppResult<bool> = match existing {
             Some((existing_id, current_qty)) => {

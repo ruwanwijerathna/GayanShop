@@ -515,4 +515,33 @@ async fn import_batch_creates_updates_and_deletes_all() {
     let deleted = products::delete_all(&t.db, &ctx(), &owner()).await.unwrap();
     assert_eq!(deleted, 2);
     assert!(products::list(p, "s", true).await.unwrap().is_empty());
+
+    // Two products with the same SKU ("B") but distinct barcodes must both be created, not merged.
+    let shared_sku_rows = vec![
+        products::ImportProductRow {
+            line: 2,
+            input: ProductInput {
+                sku: CodeChoice::Manual { value: "B".to_owned() },
+                barcode: CodeChoice::Manual { value: "21003011".to_owned() },
+                ..input("B", 45_000)
+            },
+            category_name: None,
+            quantity: 16,
+        },
+        products::ImportProductRow {
+            line: 3,
+            input: ProductInput {
+                sku: CodeChoice::Manual { value: "B".to_owned() },
+                barcode: CodeChoice::Manual { value: "21003028".to_owned() },
+                ..input("B", 69_500)
+            },
+            category_name: None,
+            quantity: 6,
+        },
+    ];
+    let res3 = products::import_batch(&t.db, &ctx(), &owner(), &shared_sku_rows, "Opening stock (import)", true, true)
+        .await
+        .unwrap();
+    assert_eq!((res3.created, res3.updated, res3.failed.len()), (2, 0, 0));
+    assert_eq!(products::list(p, "s", true).await.unwrap().len(), 2);
 }
