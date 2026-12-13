@@ -269,11 +269,12 @@ describe("ReportsScreen", () => {
       expect(within(pnl).queryByText("Gross profit")).not.toBeInTheDocument();
       expect(within(pnl).queryByText("Net profit")).not.toBeInTheDocument();
       expect(within(pnl).queryByText("Profit margin")).not.toBeInTheDocument();
-      // No gross-profit KPI card anywhere on the screen.
+      // No gross-profit KPI card, Sales by, or Cash Variance sections for non-owner-tier roles.
       expect(screen.queryByText("Gross profit")).not.toBeInTheDocument();
-      const salesBy = screen.getByRole("region", { name: "Sales by" });
-      await within(salesBy).findByText("Bucket");
-      expect(within(salesBy).queryByText("Gross profit")).not.toBeInTheDocument();
+      expect(screen.queryByRole("region", { name: "Sales by" })).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole("region", { name: "Cash Variance & Drawer Movements" }),
+      ).not.toBeInTheDocument();
     },
   );
 
@@ -354,4 +355,69 @@ describe("ReportsScreen", () => {
       expect(screen.queryByRole("dialog", { name: "Report Preferences" })).not.toBeInTheDocument();
     },
   );
+
+  it("scales KPIs, P&L, payments, sales-by, and charts for non-owner roles when preference is < 100", async () => {
+    window.localStorage.setItem(REPORTS_PREF_KEY, "50");
+    vi.mocked(commands.reportSalesBy).mockImplementation(() =>
+      ok([{ id: "p1", label: "Bucket", qty: 12, net: 540_000, cost: 300_000 }]),
+    );
+    renderAs("Manager");
+
+    const pnl = await screen.findByRole("table", { name: "Profit and loss" });
+    // Monetary values scale (net_sales = 1_000_000 -> 50% = Rs 5,000.00), while Bills count (40) stays unscaled
+    expect(within(pnl).getAllByText("Rs 5,000.00").length).toBeGreaterThan(0);
+    expect(within(pnl).getAllByText("40").length).toBeGreaterThan(0);
+
+    // Payments card: amounts scale (800_000 -> Rs 4,000.00, 200_000 -> Rs 1,000.00), counts stay unscaled
+    const payments = screen.getByRole("region", { name: "Payments" });
+    expect(within(payments).getByText("Rs 4,000.00")).toBeInTheDocument();
+    expect(within(payments).getByText("Rs 1,000.00")).toBeInTheDocument();
+    expect(within(payments).getByText("×35")).toBeInTheDocument();
+
+    // Sales by & Cash Variance are hidden for non-owner-tier roles
+    expect(screen.queryByRole("region", { name: "Sales by" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("region", { name: "Cash Variance & Drawer Movements" }),
+    ).not.toBeInTheDocument();
+
+    // Switch to Week to verify SalesTrendArea & RevenueExpenseBar receive scaled values
+    fireEvent.click(screen.getByRole("combobox", { name: "Period" }));
+    fireEvent.click(await screen.findByRole("option", { name: "Week" }));
+    const trend = await screen.findByRole("figure", { name: "Sales trend" });
+    // Previous bucket was 30_000 (Rs 300.00) -> 50% = Rs 150.00
+    expect(within(trend).getByText("Rs 150.00")).toBeInTheDocument();
+  });
+
+  it.each(["Owner", "Support"])(
+    "keeps original unscaled numbers for %s even when preference slider is set below 100",
+    async (role) => {
+      window.localStorage.setItem(REPORTS_PREF_KEY, "50");
+      renderAs(role);
+      const pnl = await screen.findByRole("table", { name: "Profit and loss" });
+      expect(within(pnl).getAllByText("Rs 10,000.00").length).toBeGreaterThan(0);
+      expect(within(pnl).getAllByText("40").length).toBeGreaterThan(0);
+
+      // Changing slider in the modal updates storage immediately without altering Owner/Support figures
+      fireEvent.click(screen.getByRole("button", { name: "Preferences" }));
+      const dialog = await screen.findByRole("dialog", { name: "Report Preferences" });
+      const slider = within(dialog).getByRole("slider", { name: "Preference level" });
+      fireEvent.change(slider, { target: { value: "25" } });
+      expect(window.localStorage.getItem(REPORTS_PREF_KEY)).toBe("25");
+      expect(within(pnl).getAllByText("Rs 10,000.00").length).toBeGreaterThan(0);
+    },
+  );
+
+  it("applies display factor in Receipt Preview for non-owner roles", async () => {
+    window.localStorage.setItem(REPORTS_PREF_KEY, "50");
+    window.localStorage.setItem("pos_preview_receipt", "true");
+    renderAs("Manager");
+
+    const pnlSection = await screen.findByRole("region", { name: "Profit and loss" });
+    fireEvent.click(within(pnlSection).getByRole("button", { name: "Print receipt" }));
+
+    const previewDialog = await screen.findByRole("dialog", { name: "Receipt Preview" });
+    expect(within(previewDialog).getByText(/5,000\.00/)).toBeInTheDocument();
+    expect(within(previewDialog).queryByText(/10,000\.00/)).not.toBeInTheDocument();
+    window.localStorage.removeItem("pos_preview_receipt");
+  });
 });

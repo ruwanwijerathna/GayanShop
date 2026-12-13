@@ -36,6 +36,7 @@ import {
   useReportStockHealth,
 } from "@/db/hooks";
 import { tooltipMoney } from "@/components/charts/format";
+import { scaleDisplayInt } from "@/lib/displayFactor";
 import { formatMoney } from "@/lib/money";
 import { cn } from "@/lib/utils";
 
@@ -75,12 +76,16 @@ export function StaffPerformanceSection({
   periodLabel,
   scopeLabel,
   onPrint,
+  displayFactorPct = 100,
+  role,
 }: {
   period: Period;
   deviceId: string | null;
   periodLabel: string;
   scopeLabel: string;
   onPrint: (payload: ReportPrintPayload) => void;
+  displayFactorPct?: number;
+  role?: string | null;
 }) {
   "use no memo";
   const { t } = useTranslation("reports");
@@ -128,10 +133,10 @@ export function StaffPerformanceSection({
         header: ({ column }) => (
           <DataTableColumnHeader column={column} title={t("staffReport.discounts")} className="justify-end" />
         ),
-        accessorFn: (r) => r.discounts,
+        accessorFn: (r) => scaleDisplayInt(r.discounts, displayFactorPct, role),
         cell: ({ row }) => (
           <span className="block text-right font-mono tabular-nums">
-            {formatMoney(row.original.discounts)}
+            {formatMoney(scaleDisplayInt(row.original.discounts, displayFactorPct, role))}
           </span>
         ),
       },
@@ -140,10 +145,10 @@ export function StaffPerformanceSection({
         header: ({ column }) => (
           <DataTableColumnHeader column={column} title={t("staffReport.netSales")} className="justify-end" />
         ),
-        accessorFn: (r) => r.net_sales,
+        accessorFn: (r) => scaleDisplayInt(r.net_sales, displayFactorPct, role),
         cell: ({ row }) => (
           <span className="block text-right font-mono font-semibold tabular-nums">
-            {formatMoney(row.original.net_sales)}
+            {formatMoney(scaleDisplayInt(row.original.net_sales, displayFactorPct, role))}
           </span>
         ),
       },
@@ -152,10 +157,10 @@ export function StaffPerformanceSection({
         header: ({ column }) => (
           <DataTableColumnHeader column={column} title={t("staffReport.avgBill")} className="justify-end" />
         ),
-        accessorFn: (r) => r.avg_basket,
+        accessorFn: (r) => scaleDisplayInt(r.avg_basket, displayFactorPct, role),
         cell: ({ row }) => (
           <span className="block text-right font-mono tabular-nums">
-            {formatMoney(row.original.avg_basket)}
+            {formatMoney(scaleDisplayInt(row.original.avg_basket, displayFactorPct, role))}
           </span>
         ),
       },
@@ -170,7 +175,7 @@ export function StaffPerformanceSection({
         ),
       },
     ],
-    [t],
+    [t, displayFactorPct, role],
   );
 
   // eslint-disable-next-line react-hooks/incompatible-library -- TanStack Table v8 is not React-Compiler-safe; opted out above
@@ -239,12 +244,16 @@ export function ReturnsSection({
   periodLabel,
   scopeLabel,
   onPrint,
+  displayFactorPct = 100,
+  role,
 }: {
   period: Period;
   deviceId: string | null;
   periodLabel: string;
   scopeLabel: string;
   onPrint: (payload: ReportPrintPayload) => void;
+  displayFactorPct?: number;
+  role?: string | null;
 }) {
   "use no memo";
   const { t } = useTranslation("reports");
@@ -276,15 +285,15 @@ export function ReturnsSection({
         header: ({ column }) => (
           <DataTableColumnHeader column={column} title={t("returnsReport.credit")} className="justify-end" />
         ),
-        accessorFn: (r) => r.credit,
+        accessorFn: (r) => scaleDisplayInt(r.credit, displayFactorPct, role),
         cell: ({ row }) => (
           <span className="block text-right font-mono font-medium tabular-nums">
-            {formatMoney(row.original.credit)}
+            {formatMoney(scaleDisplayInt(row.original.credit, displayFactorPct, role))}
           </span>
         ),
       },
     ],
-    [t],
+    [t, displayFactorPct, role],
   );
 
   // eslint-disable-next-line react-hooks/incompatible-library -- TanStack Table v8 is not React-Compiler-safe; opted out above
@@ -323,7 +332,7 @@ export function ReturnsSection({
             <div className="rounded-lg border border-border/60 bg-background/40 p-3">
               <dt className="text-xs text-muted-foreground">{t("returnsReport.totalCredit")}</dt>
               <dd className="font-mono text-lg font-semibold tabular-nums">
-                {formatMoney(report.exchange_credit)}
+                {formatMoney(scaleDisplayInt(report.exchange_credit, displayFactorPct, role))}
               </dd>
             </div>
             <div className="rounded-lg border border-border/60 bg-background/40 p-3">
@@ -378,19 +387,28 @@ export function HourlySalesSection({
   periodLabel,
   scopeLabel,
   onPrint,
+  displayFactorPct = 100,
+  role,
 }: {
   period: Period;
   deviceId: string | null;
   periodLabel: string;
   scopeLabel: string;
   onPrint: (payload: ReportPrintPayload) => void;
+  displayFactorPct?: number;
+  role?: string | null;
 }) {
   const { t } = useTranslation("reports");
   const query = useReportHourlySales(period, deviceId);
   const rows = query.data ?? EMPTY_HOURLY;
   const chartData = useMemo(
-    () => rows.map((r) => ({ label: fmtHour(r.hour), net_sales: r.net_sales, sales_count: r.sales_count })),
-    [rows],
+    () =>
+      rows.map((r) => ({
+        label: fmtHour(r.hour),
+        net_sales: scaleDisplayInt(r.net_sales, displayFactorPct, role),
+        sales_count: r.sales_count,
+      })),
+    [rows, displayFactorPct, role],
   );
   const peak = useMemo(() => {
     return rows.reduce<(typeof rows)[number] | null>(
@@ -407,7 +425,10 @@ export function HourlySalesSection({
             <h2 className="text-lg font-semibold">{t("hourlyReport.title")}</h2>
             {peak && (
               <Badge variant="secondary" className="font-mono text-xs">
-                {t("hourlyReport.peak", { hour: fmtHour(peak.hour), amount: formatMoney(peak.net_sales) })}
+                {t("hourlyReport.peak", {
+                  hour: fmtHour(peak.hour),
+                  amount: formatMoney(scaleDisplayInt(peak.net_sales, displayFactorPct, role)),
+                })}
               </Badge>
             )}
           </div>
@@ -445,10 +466,14 @@ export function StockHealthSection({
   periodLabel,
   scopeLabel,
   onPrint,
+  displayFactorPct = 100,
+  role,
 }: {
   periodLabel: string;
   scopeLabel: string;
   onPrint: (payload: ReportPrintPayload) => void;
+  displayFactorPct?: number;
+  role?: string | null;
 }) {
   "use no memo";
   const { t } = useTranslation("reports");
@@ -495,10 +520,13 @@ export function StockHealthSection({
         header: ({ column }) => (
           <DataTableColumnHeader column={column} title={t("stockHealth.value")} className="justify-end" />
         ),
-        accessorFn: (r) => r.stock_value ?? -1,
+        accessorFn: (r) =>
+          r.stock_value !== null ? scaleDisplayInt(r.stock_value, displayFactorPct, role) : -1,
         cell: ({ row }) => (
           <span className="block text-right font-mono tabular-nums">
-            {row.original.stock_value !== null ? formatMoney(row.original.stock_value) : "—"}
+            {row.original.stock_value !== null
+              ? formatMoney(scaleDisplayInt(row.original.stock_value, displayFactorPct, role))
+              : "—"}
           </span>
         ),
       },
@@ -513,7 +541,7 @@ export function StockHealthSection({
         ),
       },
     ],
-    [t],
+    [t, displayFactorPct, role],
   );
 
   // eslint-disable-next-line react-hooks/incompatible-library -- TanStack Table v8 is not React-Compiler-safe; opted out above
@@ -570,7 +598,9 @@ export function StockHealthSection({
             <div className="rounded-lg border border-border/60 bg-background/40 p-3">
               <dt className="text-xs text-muted-foreground">{t("stockHealth.deadValue")}</dt>
               <dd className="font-mono text-lg font-semibold tabular-nums">
-                {report.dead_stock_value !== null ? formatMoney(report.dead_stock_value) : "—"}
+                {report.dead_stock_value !== null
+                  ? formatMoney(scaleDisplayInt(report.dead_stock_value, displayFactorPct, role))
+                  : "—"}
               </dd>
             </div>
           </dl>
@@ -621,12 +651,16 @@ export function CashVarianceSection({
   periodLabel,
   scopeLabel,
   onPrint,
+  displayFactorPct = 100,
+  role,
 }: {
   period: Period;
   deviceId: string | null;
   periodLabel: string;
   scopeLabel: string;
   onPrint: (payload: ReportPrintPayload) => void;
+  displayFactorPct?: number;
+  role?: string | null;
 }) {
   "use no memo";
   const { t } = useTranslation("reports");
@@ -659,9 +693,11 @@ export function CashVarianceSection({
         header: ({ column }) => (
           <DataTableColumnHeader column={column} title={t("cashReport.payIn")} className="justify-end" />
         ),
-        accessorFn: (r) => r.pay_in,
+        accessorFn: (r) => scaleDisplayInt(r.pay_in, displayFactorPct, role),
         cell: ({ row }) => (
-          <span className="block text-right font-mono tabular-nums">{formatMoney(row.original.pay_in)}</span>
+          <span className="block text-right font-mono tabular-nums">
+            {formatMoney(scaleDisplayInt(row.original.pay_in, displayFactorPct, role))}
+          </span>
         ),
       },
       {
@@ -669,9 +705,11 @@ export function CashVarianceSection({
         header: ({ column }) => (
           <DataTableColumnHeader column={column} title={t("cashReport.payOut")} className="justify-end" />
         ),
-        accessorFn: (r) => r.pay_out,
+        accessorFn: (r) => scaleDisplayInt(r.pay_out, displayFactorPct, role),
         cell: ({ row }) => (
-          <span className="block text-right font-mono tabular-nums">{formatMoney(row.original.pay_out)}</span>
+          <span className="block text-right font-mono tabular-nums">
+            {formatMoney(scaleDisplayInt(row.original.pay_out, displayFactorPct, role))}
+          </span>
         ),
       },
       {
@@ -689,21 +727,24 @@ export function CashVarianceSection({
         header: ({ column }) => (
           <DataTableColumnHeader column={column} title={t("cashReport.variance")} className="justify-end" />
         ),
-        accessorFn: (r) => r.variance,
-        cell: ({ row }) => (
-          <span
-            className={cn(
-              "block text-right font-mono font-semibold tabular-nums",
-              row.original.variance < 0 && "text-destructive",
-              row.original.variance > 0 && "text-amber-600 dark:text-amber-400",
-            )}
-          >
-            {formatMoney(row.original.variance)}
-          </span>
-        ),
+        accessorFn: (r) => scaleDisplayInt(r.variance, displayFactorPct, role),
+        cell: ({ row }) => {
+          const variance = scaleDisplayInt(row.original.variance, displayFactorPct, role);
+          return (
+            <span
+              className={cn(
+                "block text-right font-mono font-semibold tabular-nums",
+                variance < 0 && "text-destructive",
+                variance > 0 && "text-amber-600 dark:text-amber-400",
+              )}
+            >
+              {formatMoney(variance)}
+            </span>
+          );
+        },
       },
     ],
-    [t],
+    [t, displayFactorPct, role],
   );
 
   // eslint-disable-next-line react-hooks/incompatible-library -- TanStack Table v8 is not React-Compiler-safe; opted out above
@@ -742,16 +783,17 @@ export function CashVarianceSection({
               <dd
                 className={cn(
                   "font-mono text-lg font-semibold tabular-nums",
-                  report.total_variance < 0 && "text-destructive",
+                  scaleDisplayInt(report.total_variance, displayFactorPct, role) < 0 && "text-destructive",
                 )}
               >
-                {formatMoney(report.total_variance)}
+                {formatMoney(scaleDisplayInt(report.total_variance, displayFactorPct, role))}
               </dd>
             </div>
             <div className="rounded-lg border border-border/60 bg-background/40 p-3">
               <dt className="text-xs text-muted-foreground">{t("cashReport.totalPayInOut")}</dt>
               <dd className="font-mono text-sm font-semibold tabular-nums">
-                {formatMoney(report.total_pay_in)} / {formatMoney(report.total_pay_out)}
+                {formatMoney(scaleDisplayInt(report.total_pay_in, displayFactorPct, role))} /{" "}
+                {formatMoney(scaleDisplayInt(report.total_pay_out, displayFactorPct, role))}
               </dd>
             </div>
             <div className="rounded-lg border border-border/60 bg-background/40 p-3">

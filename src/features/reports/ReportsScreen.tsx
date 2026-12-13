@@ -68,6 +68,7 @@ import {
 } from "@/db/hooks";
 import { translateError } from "@/i18n";
 import { playCue } from "@/lib/audio";
+import { scaleDisplayInt } from "@/lib/displayFactor";
 import { formatMoney } from "@/lib/money";
 import { isOwnerTier } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
@@ -79,6 +80,15 @@ import {
   StockHealthSection,
 } from "./ExtendedReports";
 import { buildFullReportPdf } from "./lib/reportPdf";
+import {
+  scaleCashVarianceReport,
+  scaleFinancialSummary,
+  scaleHourlyRows,
+  scaleReportPrintPayload,
+  scaleReturnsReport,
+  scaleStaffRows,
+  scaleStockHealthReport,
+} from "./lib/scaleReport";
 import { readReportPref, ReportsPreferenceModal, writeReportPref } from "./ReportsPreferenceModal";
 
 const DIMENSIONS: SalesDimension[] = ["product", "category"];
@@ -137,13 +147,19 @@ function Pnl({
   current,
   previous,
   ownerTier,
+  displayFactorPct,
+  role,
 }: {
   current: FinancialSummary;
   previous: FinancialSummary | null;
   ownerTier: boolean;
+  displayFactorPct: number;
+  role: string | null | undefined;
 }) {
   const { t } = useTranslation("reports");
   const lines = LINES.filter((l) => (l.profit ? ownerTier : true) && l.get(current) !== null);
+  const scale = (v: number | null, isMoney: boolean) =>
+    v === null || !isMoney ? v : scaleDisplayInt(v, displayFactorPct, role);
   return (
     <Table aria-label={t("pnl.title")}>
       <TableHeader className="bg-muted/40">
@@ -160,8 +176,8 @@ function Pnl({
       </TableHeader>
       <TableBody>
         {lines.map((l) => {
-          const cur = l.get(current);
-          const prev = previous ? l.get(previous) : null;
+          const cur = scale(l.get(current), l.money);
+          const prev = previous ? scale(l.get(previous), l.money) : null;
           const change = cur !== null && prev !== null ? changeBp(cur, prev) : null;
           const isNetProfit = l.key === "net_profit";
           return (
@@ -222,10 +238,14 @@ function SalesBy({
   period,
   deviceId,
   ownerTier,
+  displayFactorPct,
+  role,
 }: {
   period: Period;
   deviceId: string | null;
   ownerTier: boolean;
+  displayFactorPct: number;
+  role: string | null | undefined;
 }) {
   "use no memo";
   const { t } = useTranslation("reports");
@@ -264,10 +284,10 @@ function SalesBy({
         header: ({ column }) => (
           <DataTableColumnHeader column={column} title={t("salesBy.net")} className="justify-end" />
         ),
-        accessorFn: (r) => r.net,
+        accessorFn: (r) => scaleDisplayInt(r.net, displayFactorPct, role),
         cell: ({ row }) => (
           <span className="block text-right font-mono font-medium tabular-nums">
-            {formatMoney(row.original.net)}
+            {formatMoney(scaleDisplayInt(row.original.net, displayFactorPct, role))}
           </span>
         ),
       },
@@ -278,16 +298,18 @@ function SalesBy({
         header: ({ column }) => (
           <DataTableColumnHeader column={column} title={t("salesBy.profit")} className="justify-end" />
         ),
-        accessorFn: (r) => (r.cost === null ? null : r.net - r.cost),
+        accessorFn: (r) => (r.cost === null ? null : scaleDisplayInt(r.net - r.cost, displayFactorPct, role)),
         cell: ({ row }) => (
           <span className="block text-right font-mono tabular-nums">
-            {row.original.cost === null ? "—" : formatMoney(row.original.net - row.original.cost)}
+            {row.original.cost === null
+              ? "—"
+              : formatMoney(scaleDisplayInt(row.original.net - row.original.cost, displayFactorPct, role))}
           </span>
         ),
       });
     }
     return base;
-  }, [t, dimension, none, hasCost]);
+  }, [t, dimension, none, hasCost, displayFactorPct, role]);
 
   // eslint-disable-next-line react-hooks/incompatible-library -- TanStack Table v8 is not React-Compiler-safe; opted out above
   const table = useReactTable({
@@ -409,10 +431,21 @@ function SalesBy({
   );
 }
 
-function Voids({ period, deviceId }: { period: Period; deviceId: string | null }) {
+function Voids({
+  period,
+  deviceId,
+  displayFactorPct,
+  role,
+}: {
+  period: Period;
+  deviceId: string | null;
+  displayFactorPct: number;
+  role: string | null | undefined;
+}) {
   const { t } = useTranslation("reports");
   const v = useReportVoids(period, deviceId);
   if (!v.data) return <ErrorText error={v.error} />;
+  const scale = (n: number) => scaleDisplayInt(n, displayFactorPct, role);
   return (
     <section
       className="flex flex-col gap-3 rounded-xl border border-border bg-card p-5 shadow-sm"
@@ -421,7 +454,7 @@ function Voids({ period, deviceId }: { period: Period; deviceId: string | null }
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="text-lg font-semibold">{t("voids.title")}</h2>
         <p className="text-sm text-muted-foreground">
-          {t("voids.summary", { count: v.data.count, value: formatMoney(v.data.value) })}
+          {t("voids.summary", { count: v.data.count, value: formatMoney(scale(v.data.value)) })}
         </p>
       </div>
       {v.data.count > 0 && (
@@ -440,7 +473,7 @@ function Voids({ period, deviceId }: { period: Period; deviceId: string | null }
                   <tr key={g.key} className="h-9">
                     <td>{t(`voids.reasons.${g.key}`)}</td>
                     <td className="text-right font-mono tabular-nums">{g.count}</td>
-                    <td className="text-right font-mono tabular-nums">{formatMoney(g.value)}</td>
+                    <td className="text-right font-mono tabular-nums">{formatMoney(scale(g.value))}</td>
                   </tr>
                 ))}
               </tbody>
@@ -460,7 +493,7 @@ function Voids({ period, deviceId }: { period: Period; deviceId: string | null }
                   <tr key={g.key} className="h-9">
                     <td>{g.label ?? g.key}</td>
                     <td className="text-right font-mono tabular-nums">{g.count}</td>
-                    <td className="text-right font-mono tabular-nums">{formatMoney(g.value)}</td>
+                    <td className="text-right font-mono tabular-nums">{formatMoney(scale(g.value))}</td>
                   </tr>
                 ))}
               </tbody>
@@ -495,28 +528,51 @@ function Charts({
   deviceId,
   compare,
   payments,
+  displayFactorPct,
+  role,
 }: {
   period: Period;
   deviceId: string | null;
   compare: boolean;
   payments: FinancialSummary["payments"];
+  displayFactorPct: number;
+  role: string | null | undefined;
 }) {
   const granularity = trendGranularity(period);
   const trend = useReportTrend(period, deviceId, granularity ?? "day", compare && period.kind !== "all_time");
+
+  const scaledCurrent = (trend.data?.current ?? []).map((p) => ({
+    ...p,
+    net_sales: scaleDisplayInt(p.net_sales, displayFactorPct, role),
+    expenses: p.expenses === null ? null : scaleDisplayInt(p.expenses, displayFactorPct, role),
+  }));
+
+  const scaledPrevious = trend.data?.previous
+    ? trend.data.previous.map((p) => ({
+        ...p,
+        net_sales: scaleDisplayInt(p.net_sales, displayFactorPct, role),
+      }))
+    : null;
+
+  const scaledPayments = payments.map((p) => ({
+    ...p,
+    amount: scaleDisplayInt(p.amount, displayFactorPct, role),
+  }));
+
   return (
     <div className="grid gap-5 lg:grid-cols-2">
       {granularity && trend.data && (
         <>
           <div className="rounded-xl border border-border bg-card p-5 shadow-sm lg:col-span-2">
-            <SalesTrendArea current={trend.data.current} previous={trend.data.previous} />
+            <SalesTrendArea current={scaledCurrent} previous={scaledPrevious} />
           </div>
           <div className="rounded-xl border border-border bg-card p-5 shadow-sm">
-            <RevenueExpenseBar points={trend.data.current} />
+            <RevenueExpenseBar points={scaledCurrent} />
           </div>
         </>
       )}
       <div className="rounded-xl border border-border bg-card p-5 shadow-sm">
-        <PaymentDonut payments={payments} />
+        <PaymentDonut payments={scaledPayments} />
       </div>
     </div>
   );
@@ -525,6 +581,7 @@ function Charts({
 function Reports({ today }: { today: string }) {
   const { t } = useTranslation("reports");
   const { session } = useSession();
+  const role = session?.role_name;
   const ownerTier = isOwnerTier(session);
   const [period, setPeriod] = useState<Period>(() => periodFor("day", today));
   const [deviceId, setDeviceId] = useState("");
@@ -567,13 +624,14 @@ function Reports({ today }: { today: string }) {
     localStorage.getItem("pos_preview_receipt") === "true";
 
   const handlePrint = (payload: ReportPrintPayload) => {
+    const scaled = scaleReportPrintPayload(payload, prefValue, role);
     if (previewBeforePrint) {
-      setPrintPreview(payload);
+      setPrintPreview(scaled);
       return;
     }
     usePrintReceiptStore
       .getState()
-      .printTemplate({ type: "report_summary", data: payload }, { reprint: false });
+      .printTemplate({ type: "report_summary", data: scaled }, { reprint: false });
     playCue("tick");
     toast.success(t("printSent"));
   };
@@ -587,18 +645,20 @@ function Reports({ today }: { today: string }) {
         commands.reportReturns(period, dev),
         commands.reportHourlySales(period, dev),
         commands.reportStockHealth(30),
-        commands.reportCashVariance(period, dev),
+        ownerTier ? commands.reportCashVariance(period, dev) : Promise.resolve(null),
       ]);
       const bytes = buildFullReportPdf({
         storeName: header.data?.store_name ?? "GayanShop",
         periodLabel,
         scopeLabel,
-        summary: s?.current ?? null,
-        staff: staffRes.status === "ok" ? staffRes.data : [],
-        returnsReport: returnsRes.status === "ok" ? returnsRes.data : null,
-        hourly: hourlyRes.status === "ok" ? hourlyRes.data : [],
-        stockHealth: stockRes.status === "ok" ? stockRes.data : null,
-        cashVariance: cashRes.status === "ok" ? cashRes.data : null,
+        summary: s?.current ? scaleFinancialSummary(s.current, prefValue, role) : null,
+        staff: staffRes.status === "ok" ? scaleStaffRows(staffRes.data, prefValue, role) : [],
+        returnsReport:
+          returnsRes.status === "ok" ? scaleReturnsReport(returnsRes.data, prefValue, role) : null,
+        hourly: hourlyRes.status === "ok" ? scaleHourlyRows(hourlyRes.data, prefValue, role) : [],
+        stockHealth: stockRes.status === "ok" ? scaleStockHealthReport(stockRes.data, prefValue, role) : null,
+        cashVariance:
+          cashRes && cashRes.status === "ok" ? scaleCashVarianceReport(cashRes.data, prefValue, role) : null,
       });
       const savedPath = await exportPdfBytes(`gayanshop-reports-${today}.pdf`, bytes);
       if (savedPath) toast.success(t("pdfSaved", { path: savedPath }));
@@ -732,7 +792,14 @@ function Reports({ today }: { today: string }) {
               )}
             >
               {kpis.map((kpi) => {
-                const pct = kpi.prev !== null ? changeBp(kpi.value, kpi.prev) : null;
+                const value = kpi.money ? scaleDisplayInt(kpi.value, prefValue, role) : kpi.value;
+                const prev =
+                  kpi.prev !== null
+                    ? kpi.money
+                      ? scaleDisplayInt(kpi.prev, prefValue, role)
+                      : kpi.prev
+                    : null;
+                const pct = prev !== null ? changeBp(value, prev) : null;
                 return (
                   <div
                     key={kpi.key}
@@ -742,7 +809,7 @@ function Reports({ today }: { today: string }) {
                       {t(`dashboard.kpis.${kpi.key}`)}
                     </dt>
                     <dd className="font-mono text-2xl font-semibold tabular-nums">
-                      {kpi.money ? formatMoney(kpi.value) : kpi.value}
+                      {kpi.money ? formatMoney(value) : value}
                     </dd>
                     {pct !== null && (
                       <dd
@@ -789,7 +856,13 @@ function Reports({ today }: { today: string }) {
                 </div>
               </div>
               <div className="overflow-x-auto">
-                <Pnl current={s.current} previous={s.previous} ownerTier={ownerTier} />
+                <Pnl
+                  current={s.current}
+                  previous={s.previous}
+                  ownerTier={ownerTier}
+                  displayFactorPct={prefValue}
+                  role={role}
+                />
               </div>
               {/* Owner-tier always has cost data, so the only remaining note is the unknown-cost caveat. */}
               {ownerTier && s.current.unknown_cost_net > 0 && s.current.cogs !== null && (
@@ -816,7 +889,7 @@ function Reports({ today }: { today: string }) {
                       </span>
                       <span className="font-mono text-xs text-muted-foreground">×{p.count}</span>
                       <span className="w-32 text-right font-mono font-medium tabular-nums">
-                        {formatMoney(p.amount)}
+                        {formatMoney(scaleDisplayInt(p.amount, prefValue, role))}
                       </span>
                     </li>
                   ))}
@@ -828,16 +901,33 @@ function Reports({ today }: { today: string }) {
       )}
 
       {s && (
-        <Charts period={period} deviceId={deviceId || null} compare={compare} payments={s.current.payments} />
+        <Charts
+          period={period}
+          deviceId={deviceId || null}
+          compare={compare}
+          payments={s.current.payments}
+          displayFactorPct={prefValue}
+          role={role}
+        />
       )}
-      <SalesBy period={period} deviceId={deviceId || null} ownerTier={ownerTier} />
-      <Voids period={period} deviceId={deviceId || null} />
+      {ownerTier && (
+        <SalesBy
+          period={period}
+          deviceId={deviceId || null}
+          ownerTier={ownerTier}
+          displayFactorPct={prefValue}
+          role={role}
+        />
+      )}
+      <Voids period={period} deviceId={deviceId || null} displayFactorPct={prefValue} role={role} />
       <StaffPerformanceSection
         period={period}
         deviceId={deviceId || null}
         periodLabel={periodLabel}
         scopeLabel={scopeLabel}
         onPrint={handlePrint}
+        displayFactorPct={prefValue}
+        role={role}
       />
       <HourlySalesSection
         period={period}
@@ -845,6 +935,8 @@ function Reports({ today }: { today: string }) {
         periodLabel={periodLabel}
         scopeLabel={scopeLabel}
         onPrint={handlePrint}
+        displayFactorPct={prefValue}
+        role={role}
       />
       <ReturnsSection
         period={period}
@@ -852,15 +944,27 @@ function Reports({ today }: { today: string }) {
         periodLabel={periodLabel}
         scopeLabel={scopeLabel}
         onPrint={handlePrint}
+        displayFactorPct={prefValue}
+        role={role}
       />
-      <StockHealthSection periodLabel={periodLabel} scopeLabel={scopeLabel} onPrint={handlePrint} />
-      <CashVarianceSection
-        period={period}
-        deviceId={deviceId || null}
+      <StockHealthSection
         periodLabel={periodLabel}
         scopeLabel={scopeLabel}
         onPrint={handlePrint}
+        displayFactorPct={prefValue}
+        role={role}
       />
+      {ownerTier && (
+        <CashVarianceSection
+          period={period}
+          deviceId={deviceId || null}
+          periodLabel={periodLabel}
+          scopeLabel={scopeLabel}
+          onPrint={handlePrint}
+          displayFactorPct={prefValue}
+          role={role}
+        />
+      )}
       <ReportPreviewDialog report={printPreview} onClose={() => setPrintPreview(null)} />
       {ownerTier && (
         <ReportsPreferenceModal
