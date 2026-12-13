@@ -21,6 +21,7 @@ vi.mock("@/db/bindings", () => ({
     exportCsv: vi.fn(),
     verifyOwnerPin: vi.fn(),
     clearProductStock: vi.fn(),
+    deleteAllProducts: vi.fn(),
   },
 }));
 
@@ -104,5 +105,64 @@ describe("ProductsStockPage", () => {
 
     await waitFor(() => expect(commands.verifyOwnerPin).toHaveBeenCalledWith("1234"));
     await waitFor(() => expect(commands.clearProductStock).toHaveBeenCalledWith(["p1"]));
+    expect(commands.deleteAllProducts).not.toHaveBeenCalled();
+  });
+
+  it("deletes all stock items when the Delete all items toggle is turned on and confirmed", async () => {
+    vi.mocked(commands.deleteAllProducts).mockImplementation(() => ok(1));
+    renderWithProviders(
+      <As perms={["PRODUCT_MANAGE"]}>
+        <ProductsStockPage />
+      </As>,
+    );
+    fireEvent.keyDown(screen.getByRole("button", { name: "Products & Stock tools" }), { key: "Enter" });
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Clear all stock" }));
+
+    const pinDialog = await screen.findByRole("dialog", { name: "Clear all stock" });
+    const toggle = within(pinDialog).getByRole("switch", { name: "Delete all items from stock" });
+    expect(toggle).not.toBeChecked();
+    fireEvent.click(toggle);
+    expect(toggle).toBeChecked();
+
+    fireEvent.change(within(pinDialog).getByLabelText("PIN"), { target: { value: "1234" } });
+    fireEvent.click(within(pinDialog).getByRole("button", { name: "Confirm" }));
+
+    await waitFor(() => expect(commands.verifyOwnerPin).toHaveBeenCalledWith("1234"));
+    await waitFor(() => expect(commands.deleteAllProducts).toHaveBeenCalledTimes(1));
+    expect(commands.clearProductStock).not.toHaveBeenCalled();
+  });
+
+  it("shows a progress bar inside the Clear all stock dialog until the operation finishes", async () => {
+    let resolveDelete!: (value: { status: "ok"; data: number }) => void;
+    vi.mocked(commands.deleteAllProducts).mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveDelete = resolve;
+        }),
+    );
+
+    renderWithProviders(
+      <As perms={["PRODUCT_MANAGE"]}>
+        <ProductsStockPage />
+      </As>,
+    );
+    fireEvent.keyDown(screen.getByRole("button", { name: "Products & Stock tools" }), { key: "Enter" });
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Clear all stock" }));
+
+    const pinDialog = await screen.findByRole("dialog", { name: "Clear all stock" });
+    fireEvent.click(within(pinDialog).getByRole("switch", { name: "Delete all items from stock" }));
+    fireEvent.change(within(pinDialog).getByLabelText("PIN"), { target: { value: "1234" } });
+    fireEvent.click(within(pinDialog).getByRole("button", { name: "Confirm" }));
+
+    const progress = await within(pinDialog).findByRole("progressbar", {
+      name: "Deleting all items from stock…",
+    });
+    expect(progress).toBeInTheDocument();
+    expect(within(pinDialog).getByRole("button", { name: "Cancel" })).toBeDisabled();
+
+    resolveDelete({ status: "ok", data: 1 });
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "Clear all stock" })).not.toBeInTheDocument(),
+    );
   });
 });

@@ -766,18 +766,19 @@ pub async fn update(
     Ok(product)
 }
 
-/// Soft delete: the row stays for order history and sync; it leaves search, scanning and lists.
-/// If a tracked product has units on hand, its stock is automatically written off before deletion.
-pub async fn delete(db: &Db, ctx: &WriteCtx, actor: &Actor, id: &str) -> AppResult<()> {
-    let mut tx = db.write().await?;
-    let old = get_conn(tx.conn(), &ctx.store_id, id).await?;
+async fn delete_one_conn(
+    conn: &mut SqliteConnection,
+    ctx: &WriteCtx,
+    actor: &Actor,
+    old: &ProductRow,
+) -> AppResult<()> {
     if old.track_stock && old.on_hand != 0 {
         let w = inventory::Write {
             reason: StockReason::Adjustment,
             ref_type: "product_delete",
             note: Some("Stock written off on product deletion"),
         };
-        inventory::apply(tx.conn(), ctx, actor, id, -old.on_hand, &w).await?;
+        inventory::apply(conn, ctx, actor, &old.id, -old.on_hand, &w).await?;
     }
     sqlx::query(
         "UPDATE products SET deleted_at = ?1, is_active = 0, updated_at = ?1, updated_by_device = ?2,
@@ -786,25 +787,50 @@ pub async fn delete(db: &Db, ctx: &WriteCtx, actor: &Actor, id: &str) -> AppResu
     )
     .bind(&ctx.now)
     .bind(&ctx.device_id)
-    .bind(id)
+    .bind(&old.id)
     .bind(&ctx.store_id)
-    .execute(tx.conn())
+    .execute(&mut *conn)
     .await?;
-    outbox::enqueue_upsert(tx.conn(), "products", id, &ctx.now).await?;
+    outbox::enqueue_upsert(conn, "products", &old.id, &ctx.now).await?;
     audit::record(
-        tx.conn(),
+        conn,
         &audit_ctx(ctx),
         AuditEntry {
             action: AuditAction::PRODUCT_DELETE,
             staff_id: Some(&actor.staff_id),
             approved_by: actor.approved_by.as_deref(),
             entity_type: Some("product"),
-            entity_id: Some(id),
+            entity_id: Some(&old.id),
             metadata: json!({ "name": old.name, "sku": old.sku, "barcode": old.barcode, "cleared_stock": old.on_hand }),
         },
     )
     .await?;
+    Ok(())
+}
+
+/// Soft delete: the row stays for order history and sync; it leaves search, scanning and lists.
+/// If a tracked product has units on hand, its stock is automatically written off before deletion.
+pub async fn delete(db: &Db, ctx: &WriteCtx, actor: &Actor, id: &str) -> AppResult<()> {
+    let mut tx = db.write().await?;
+    let old = get_conn(tx.conn(), &ctx.store_id, id).await?;
+    delete_one_conn(tx.conn(), ctx, actor, &old).await?;
     tx.commit().await
+}
+
+/// Soft-deletes every active product in the store in one transaction, writing off any remaining stock.
+pub async fn delete_all(db: &Db, ctx: &WriteCtx, actor: &Actor) -> AppResult<u32> {
+    let mut tx = db.write().await?;
+    let rows: Vec<ProductRow> = sqlx::query_as(&format!(
+        "SELECT {PRODUCT_COLS} FROM {PRODUCT_FROM} WHERE p.store_id = ?1 AND p.deleted_at IS NULL"
+    ))
+    .bind(&ctx.store_id)
+    .fetch_all(tx.conn())
+    .await?;
+    for row in &rows {
+        delete_one_conn(tx.conn(), ctx, actor, row).await?;
+    }
+    tx.commit().await?;
+    Ok(u32::try_from(rows.len()).unwrap_or(u32::MAX))
 }
 
 #[cfg(test)]

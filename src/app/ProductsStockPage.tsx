@@ -13,8 +13,10 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 import { CommandError } from "@/db/client";
-import { useCategories, useClearProductStock, useProducts } from "@/db/hooks";
+import { useCategories, useClearProductStock, useDeleteAllProducts, useProducts } from "@/db/hooks";
 import { CategoriesDialog } from "@/features/products/CategoriesDialog";
 import { StockPanel } from "@/features/inventory/StockPanel";
 import { ProductImportPanel } from "@/features/products/ProductImportPanel";
@@ -37,9 +39,11 @@ export function ProductsStockPage() {
   const [drawer, setDrawer] = useState<Drawer | null>(null);
   const [categoriesOpen, setCategoriesOpen] = useState(false);
   const [clearAllStockOpen, setClearAllStockOpen] = useState(false);
+  const [deleteAllItems, setDeleteAllItems] = useState(false);
   const categories = useCategories();
   const products = useProducts();
   const clearStock = useClearProductStock();
+  const deleteAllProducts = useDeleteAllProducts();
   const canManage = hasPerm(session, "PRODUCT_MANAGE");
   const canData = hasPerm(session, "DATA_EXPORT") || hasPerm(session, "PRODUCT_MANAGE");
 
@@ -83,7 +87,10 @@ export function ProductsStockPage() {
             {canManage && (
               <DropdownMenuItem
                 className="min-h-11 text-amber-700 focus:text-amber-700 dark:text-amber-400"
-                onSelect={() => setClearAllStockOpen(true)}
+                onSelect={() => {
+                  setDeleteAllItems(false);
+                  setClearAllStockOpen(true);
+                }}
               >
                 <Eraser aria-hidden />
                 {t("clearAllStock")}
@@ -132,33 +139,75 @@ export function ProductsStockPage() {
         onOpenChange={setCategoriesOpen}
         categories={categories.data ?? []}
       />
-      {clearAllStockOpen && (
-        <OwnerPinDialog
-          open
-          title={t("clearAllStock")}
-          description={t("clearAllStockConfirm")}
-          onSuccess={() => {
+      {clearAllStockOpen &&
+        (() => {
+          const isClearing = clearStock.isPending || deleteAllProducts.isPending;
+          const finishDialog = () => {
             setClearAllStockOpen(false);
-            const allTrackedIds = (products.data ?? [])
-              .filter((p) => p.track_stock && p.on_hand !== 0)
-              .map((p) => p.id);
-            if (allTrackedIds.length === 0) {
-              toast.info(t("clearAllStockDone", { count: 0 }));
-              return;
-            }
-            clearStock.mutate(allTrackedIds, {
-              onSuccess: (clearedCount) => {
-                toast.success(t("clearAllStockDone", { count: clearedCount }));
-              },
-              onError: (err) => {
-                const msg = err instanceof CommandError ? translateError(i18n.t, err.error) : String(err);
-                toast.error(msg);
-              },
-            });
-          }}
-          onCancel={() => setClearAllStockOpen(false)}
-        />
-      )}
+            setDeleteAllItems(false);
+          };
+          return (
+            <OwnerPinDialog
+              open
+              title={t("clearAllStock")}
+              description={deleteAllItems ? t("clearAllStockDeleteConfirm") : t("clearAllStockConfirm")}
+              busy={isClearing}
+              busyLabel={deleteAllItems ? t("clearAllStockDeleting") : t("clearAllStockClearing")}
+              onSuccess={() => {
+                const onError = (err: unknown) => {
+                  finishDialog();
+                  const msg = err instanceof CommandError ? translateError(i18n.t, err.error) : String(err);
+                  toast.error(msg);
+                };
+                if (deleteAllItems) {
+                  deleteAllProducts.mutate(undefined, {
+                    onSuccess: (deletedCount) => {
+                      finishDialog();
+                      if (deletedCount === 0) {
+                        toast.info(t("clearAllStockDeletedDone", { count: 0 }));
+                      } else {
+                        toast.success(t("clearAllStockDeletedDone", { count: deletedCount }));
+                      }
+                    },
+                    onError,
+                  });
+                  return;
+                }
+                const allTrackedIds = (products.data ?? [])
+                  .filter((p) => p.track_stock && p.on_hand !== 0)
+                  .map((p) => p.id);
+                if (allTrackedIds.length === 0) {
+                  finishDialog();
+                  toast.info(t("clearAllStockDone", { count: 0 }));
+                  return;
+                }
+                clearStock.mutate(allTrackedIds, {
+                  onSuccess: (clearedCount) => {
+                    finishDialog();
+                    toast.success(t("clearAllStockDone", { count: clearedCount }));
+                  },
+                  onError,
+                });
+              }}
+              onCancel={finishDialog}
+            >
+              <div className="flex items-start justify-between gap-3 rounded-lg border border-border/70 bg-muted/30 p-3">
+                <div className="flex flex-col gap-0.5">
+                  <Label htmlFor="clear-all-delete-items" className="cursor-pointer text-sm font-medium">
+                    {t("clearAllStockDeleteToggle")}
+                  </Label>
+                  <p className="text-xs text-muted-foreground">{t("clearAllStockDeleteHint")}</p>
+                </div>
+                <Switch
+                  id="clear-all-delete-items"
+                  checked={deleteAllItems}
+                  disabled={isClearing}
+                  onCheckedChange={setDeleteAllItems}
+                />
+              </div>
+            </OwnerPinDialog>
+          );
+        })()}
     </section>
   );
 }

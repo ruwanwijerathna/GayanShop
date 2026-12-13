@@ -294,6 +294,10 @@ export function useDeleteProduct() {
   return useCatalogMutation((id: string) => unwrap(commands.deleteProduct(id)));
 }
 
+export function useDeleteAllProducts() {
+  return useCatalogMutation(() => unwrap(commands.deleteAllProducts()));
+}
+
 export function useSaveCategory() {
   return useCatalogMutation(({ id, input }: { id: string | null; input: CategoryInput }) =>
     unwrap(id === null ? commands.createCategory(input) : commands.updateCategory(id, input)),

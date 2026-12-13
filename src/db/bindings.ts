@@ -62,6 +62,7 @@ export const commands = {
 	createProduct: (input: ProductInput_Deserialize) => typedError<Product_Serialize, AppError>(__TAURI_INVOKE("create_product", { input })),
 	updateProduct: (id: string, input: ProductInput_Deserialize) => typedError<Product_Serialize, AppError>(__TAURI_INVOKE("update_product", { id, input })),
 	deleteProduct: (id: string) => typedError<null, AppError>(__TAURI_INVOKE("delete_product", { id })),
+	deleteAllProducts: () => typedError<number, AppError>(__TAURI_INVOKE("delete_all_products")),
 	/**  Products → "Short barcodes": an 8-digit in-store barcode for each listed product that has none. */
 	assignInStoreBarcodes: (productIds: string[]) => typedError<AssignedBarcodes, AppError>(__TAURI_INVOKE("assign_in_store_barcodes", { productIds })),
 	/**  Type-ahead search (English names, SKUs, barcodes; Sinhala names by substring). */

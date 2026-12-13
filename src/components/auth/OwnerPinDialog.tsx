@@ -1,5 +1,5 @@
 import { ShieldAlert } from "lucide-react";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { PinPad } from "@/components/common/PinPad";
 import { Button } from "@/components/ui/button";
@@ -18,6 +18,9 @@ export interface OwnerPinDialogProps {
   open: boolean;
   title?: string;
   description?: string;
+  busy?: boolean;
+  busyLabel?: string;
+  children?: ReactNode;
   onSuccess: () => void;
   onCancel: () => void;
 }
@@ -26,11 +29,21 @@ export interface OwnerPinDialogProps {
  * Dialog prompting for the Owner PIN to authorise sensitive or destructive operations
  * like deleting products with stock or clearing stock.
  */
-export function OwnerPinDialog({ open, title, description, onSuccess, onCancel }: OwnerPinDialogProps) {
+export function OwnerPinDialog({
+  open,
+  title,
+  description,
+  busy = false,
+  busyLabel,
+  children,
+  onSuccess,
+  onCancel,
+}: OwnerPinDialogProps) {
   const { t } = useTranslation(["products", "auth", "common"]);
   const verifyPin = useVerifyOwnerPin();
   const [pin, setPin] = useState("");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const isWorking = verifyPin.isPending || busy;
 
   const close = () => {
     setPin("");
@@ -59,7 +72,7 @@ export function OwnerPinDialog({ open, title, description, onSuccess, onCancel }
   };
 
   return (
-    <Dialog open={open} onOpenChange={(o) => !o && close()}>
+    <Dialog open={open} onOpenChange={(o) => !o && !isWorking && close()}>
       <DialogContent className="max-w-md gap-4">
         <DialogHeader className="gap-2">
           <div className="flex items-center gap-2 text-destructive">
@@ -76,11 +89,13 @@ export function OwnerPinDialog({ open, title, description, onSuccess, onCancel }
           </DialogDescription>
         </DialogHeader>
 
+        {children}
+
         <div className="flex flex-col items-center gap-3 py-2">
           <PinPad
             label={t("auth:login.pin", { defaultValue: "PIN" })}
             value={pin}
-            disabled={verifyPin.isPending}
+            disabled={isWorking}
             onChange={(val) => {
               setPin(val);
               if (errorMsg) setErrorMsg(null);
@@ -95,19 +110,34 @@ export function OwnerPinDialog({ open, title, description, onSuccess, onCancel }
           )}
         </div>
 
+        {busy && (
+          <div className="flex flex-col gap-2" role="status">
+            <p className="text-sm font-medium text-muted-foreground">
+              {busyLabel ?? t("products:form.saving", { defaultValue: "Processing…" })}
+            </p>
+            <div
+              role="progressbar"
+              aria-label={busyLabel ?? t("products:form.saving", { defaultValue: "Processing…" })}
+              className="h-2.5 w-full overflow-hidden rounded-full bg-muted"
+            >
+              <div className="h-full w-1/2 animate-pulse rounded-full bg-primary" />
+            </div>
+          </div>
+        )}
+
         <DialogFooter className="flex justify-between sm:justify-between">
-          <Button type="button" variant="outline" size="pos" onClick={close} disabled={verifyPin.isPending}>
+          <Button type="button" variant="outline" size="pos" onClick={close} disabled={isWorking}>
             {t("common:actions.cancel", { defaultValue: "Cancel" })}
           </Button>
           <Button
             type="button"
             variant="destructive"
             size="pos"
-            disabled={pin.length < 4 || verifyPin.isPending}
+            disabled={pin.length < 4 || isWorking}
             onClick={submit}
           >
-            {verifyPin.isPending
-              ? t("products:form.saving", { defaultValue: "Verifying…" })
+            {isWorking
+              ? (busyLabel ?? t("products:form.saving", { defaultValue: "Verifying…" }))
               : t("common:actions.confirm", { defaultValue: "Confirm" })}
           </Button>
         </DialogFooter>

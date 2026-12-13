@@ -103,6 +103,15 @@ pub async fn delete_product(app: AppHandle, state: State<'_, AppState>, id: Stri
     Ok(())
 }
 
+#[tauri::command]
+#[specta::specta]
+pub async fn delete_all_products(app: AppHandle, state: State<'_, AppState>) -> AppResult<u32> {
+    let (actor, _) = manager(&state)?;
+    let count = products::delete_all(&state.db, &write_ctx(&state)?, &actor).await?;
+    emit_changed(&app, &["products", "stock_movements", "stock_layers", "audit_logs"]);
+    Ok(count)
+}
+
 /// Products → "Short barcodes": an 8-digit in-store barcode for each listed product that has none.
 #[tauri::command]
 #[specta::specta]
