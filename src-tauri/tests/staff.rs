@@ -209,15 +209,11 @@ async fn only_an_owner_hands_out_the_support_role() {
 }
 
 #[tokio::test]
-async fn a_pin_reset_replaces_the_pin_and_lifts_the_lockout() {
+async fn a_pin_reset_replaces_the_pin_without_lockout() {
     let t = till().await;
     for _ in 0..5 {
         let _ = login(&t.t.db, &t.auth, &t.clock, &t.dev, CASHIER, "0000").await;
     }
-    assert!(matches!(
-        login(&t.t.db, &t.auth, &t.clock, &t.dev, CASHIER, common::CASHIER_PIN).await.unwrap_err(),
-        AppError::AccountLocked { .. }
-    ));
     staff::reset_pin(&t.t.db, &t.ctx(), &t.owner(), &t.auth.hasher, CASHIER, "8642").await.unwrap();
     assert!(login(&t.t.db, &t.auth, &t.clock, &t.dev, CASHIER, common::CASHIER_PIN).await.is_err(), "old PIN gone");
     login(&t.t.db, &t.auth, &t.clock, &t.dev, CASHIER, "8642").await.unwrap();

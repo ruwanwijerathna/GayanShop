@@ -124,9 +124,7 @@ describe("LoginScreen", () => {
     vi.mocked(commands.login).mockImplementation(() => err({ kind: "INVALID_PIN", attempts_left: 4 }));
     const { user, password } = await renderLogin();
     signIn(user, password, "Nimal Perera", "9999");
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Incorrect password. Please try again (4 attempts left).",
-    );
+    expect(await screen.findByRole("alert")).toHaveTextContent("Incorrect password. Please try again.");
     await waitFor(() => expect(password).toHaveValue(""));
     expect(password).toHaveFocus();
   });

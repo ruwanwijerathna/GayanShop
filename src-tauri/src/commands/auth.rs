@@ -8,7 +8,6 @@ use tauri::State;
 use crate::auth::guard::require;
 use crate::auth::session::SessionInfo;
 use crate::auth::{self, ApprovalGrant, ApprovalRequest};
-use crate::clock::iso;
 use crate::domain::permissions::Perm;
 use crate::error::{AppError, AppResult};
 use crate::state::AppState;
@@ -99,9 +98,6 @@ pub async fn authorize(
 #[tauri::command]
 #[specta::specta]
 pub async fn verify_owner_pin(state: State<'_, AppState>, pin: String) -> AppResult<()> {
-    let now = state.clock.now();
-    let iso_now = iso(now);
-
     let owners: Vec<(String, String)> = sqlx::query_as(
         "SELECT s.id, s.pin_hash FROM staff s
          JOIN roles r ON r.id = s.role_id
@@ -115,17 +111,6 @@ pub async fn verify_owner_pin(state: State<'_, AppState>, pin: String) -> AppRes
     }
 
     for (owner_id, pin_hash) in &owners {
-        let locked: Option<String> = sqlx::query_scalar("SELECT locked_until FROM auth_attempts WHERE staff_id = ?1")
-            .bind(owner_id)
-            .fetch_optional(&state.db.pool)
-            .await?
-            .flatten();
-        if let Some(until) = locked
-            && until > iso_now
-        {
-            return Err(AppError::AccountLocked { until });
-        }
-
         if state.auth.hasher.verify(&pin, pin_hash) {
             let mut tx = state.db.write().await?;
             sqlx::query("DELETE FROM auth_attempts WHERE staff_id = ?1").bind(owner_id).execute(tx.conn()).await?;
@@ -133,18 +118,6 @@ pub async fn verify_owner_pin(state: State<'_, AppState>, pin: String) -> AppRes
             return Ok(());
         }
     }
-
-    let (first_owner_id, _) = &owners[0];
-    let mut tx = state.db.write().await?;
-    sqlx::query(
-        "INSERT INTO auth_attempts (staff_id, failed_count, last_failed_at) VALUES (?1, 1, ?2)
-         ON CONFLICT(staff_id) DO UPDATE SET failed_count = failed_count + 1, last_failed_at = ?2",
-    )
-    .bind(first_owner_id)
-    .bind(&iso_now)
-    .execute(tx.conn())
-    .await?;
-    tx.commit().await?;
 
     Err(AppError::validation("PIN_INVALID", "invalid owner pin"))
 }

@@ -65,26 +65,18 @@ async fn login_success_builds_the_session_and_audits() {
 }
 
 #[tokio::test]
-async fn five_wrong_pins_lock_for_five_minutes() {
+async fn repeated_wrong_pins_do_not_lock_out() {
     let f = fixture().await;
-    for left in [4u32, 3, 2, 1] {
-        assert_eq!(
+    for _ in 0..6 {
+        assert!(matches!(
             login(&f.t.db, &f.auth, &f.clock, &f.dev, "cashier", "9999").await,
-            Err(AppError::InvalidPin { attempts_left: left })
-        );
+            Err(AppError::InvalidPin { .. })
+        ));
     }
-    let locked = login(&f.t.db, &f.auth, &f.clock, &f.dev, "cashier", "9999").await;
-    assert!(matches!(locked, Err(AppError::AccountLocked { .. })), "{locked:?}");
-    // Even the correct PIN is refused while locked.
-    assert!(matches!(
-        login(&f.t.db, &f.auth, &f.clock, &f.dev, "cashier", "1111").await,
-        Err(AppError::AccountLocked { .. })
-    ));
-    assert_eq!(audit_count(&f, "AUTH_FAILED").await, 5);
-    assert_eq!(audit_count(&f, "AUTH_LOCKOUT").await, 1);
-    f.clock.advance(Duration::minutes(5));
+    assert_eq!(audit_count(&f, "AUTH_FAILED").await, 6);
+    assert_eq!(audit_count(&f, "AUTH_LOCKOUT").await, 0);
+    // Correct PIN works immediately without waiting.
     assert!(login(&f.t.db, &f.auth, &f.clock, &f.dev, "cashier", "1111").await.is_ok());
-    assert_eq!(scalar_i64(f.t.pool(), "SELECT COUNT(*) FROM auth_attempts").await, 0, "success clears the counter");
     assert!(gayanshop_lib::audit::verify(f.t.pool()).await.unwrap().iter().all(|r| r.ok));
 }
 
@@ -294,11 +286,11 @@ async fn approval_rules() {
         Err(AppError::Forbidden { perm: Perm::VOID_ORDER })
     );
     assert_eq!(audit_count(&f, "APPROVAL_DENIED").await, 1);
-    // A wrong approver PIN counts toward that approver's lockout.
-    assert_eq!(
+    // A wrong approver PIN returns InvalidPin.
+    assert!(matches!(
         request_approval(&f.t.db, &f.auth, &f.clock, &f.dev, ask(Perm::VOID_ORDER, "sup", "0000")).await,
-        Err(AppError::InvalidPin { attempts_left: 4 })
-    );
+        Err(AppError::InvalidPin { .. })
+    ));
 }
 
 #[tokio::test]

@@ -405,21 +405,9 @@ pub fn frozen_error() -> AppError {
     AppError::validation("RESTORE_PENDING", "this counter is finishing a restore")
 }
 
-/// The Owner authorises the recovery with their PIN. Nothing is audited (the chain is frozen); wrong PINs are
-/// counted in the local, unsynced lockout table like any login.
-pub async fn verify_owner(db: &Db, hasher: &PinHasher, clock: &dyn Clock, staff_id: &str, pin: &str) -> AppResult<()> {
+/// The Owner authorises the recovery with their PIN. Nothing is audited (the chain is frozen).
+pub async fn verify_owner(db: &Db, hasher: &PinHasher, _clock: &dyn Clock, staff_id: &str, pin: &str) -> AppResult<()> {
     let staff = crate::auth::staff::load(&db.pool, staff_id).await?;
-    let now = iso(clock.now());
-    let locked: Option<String> = sqlx::query_scalar("SELECT locked_until FROM auth_attempts WHERE staff_id = ?1")
-        .bind(staff_id)
-        .fetch_optional(&db.pool)
-        .await?
-        .flatten();
-    if let Some(until) = locked
-        && until > now
-    {
-        return Err(AppError::AccountLocked { until });
-    }
     let owner = staff.is_active && staff.is_owner_role();
     if owner && hasher.verify(pin, &staff.pin_hash) {
         let mut tx = db.write().await?;
@@ -427,29 +415,10 @@ pub async fn verify_owner(db: &Db, hasher: &PinHasher, clock: &dyn Clock, staff_
         tx.commit().await?;
         return Ok(());
     }
-    let mut tx = db.write().await?;
-    let failed: i64 = sqlx::query_scalar(
-        "INSERT INTO auth_attempts (staff_id, failed_count, last_failed_at) VALUES (?1, 1, ?2)
-         ON CONFLICT(staff_id) DO UPDATE SET failed_count = failed_count + 1, last_failed_at = ?2
-         RETURNING failed_count",
-    )
-    .bind(staff_id)
-    .bind(&now)
-    .fetch_one(tx.conn())
-    .await?;
-    if failed >= 5 {
-        let until = iso(clock.now() + chrono::Duration::minutes(5));
-        sqlx::query("UPDATE auth_attempts SET locked_until = ?2, failed_count = 0 WHERE staff_id = ?1")
-            .bind(staff_id)
-            .bind(&until)
-            .execute(tx.conn())
-            .await?;
-    }
-    tx.commit().await?;
     if !owner {
         return Err(AppError::validation("RESTORE_OWNER_ONLY", "only the Owner can finish a restore"));
     }
-    Err(AppError::InvalidPin { attempts_left: u32::try_from((5 - failed).max(0)).unwrap_or(0) })
+    Err(AppError::InvalidPin { attempts_left: crate::auth::pin::MAX_FAILED_ATTEMPTS })
 }
 
 /// Set each business day's receipt counter to the highest receipt this counter issued that day:

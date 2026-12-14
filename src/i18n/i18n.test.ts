@@ -27,7 +27,7 @@ describe("i18n", () => {
   it("translates Rust errors by code, with parameters", () => {
     const i18n = createI18n("en");
     expect(translateError(i18n.t, { kind: "INVALID_PIN", attempts_left: 3 })).toBe(
-      "Incorrect PIN. 3 attempts left.",
+      "Incorrect PIN. Please try again.",
     );
     expect(translateError(i18n.t, { kind: "VALIDATION", code: "PIN_TOO_SHORT", detail: "ignored" })).toBe(
       "The PIN is too short.",

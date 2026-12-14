@@ -15,13 +15,13 @@ use serde_json::json;
 use specta::Type;
 
 use crate::audit::{self, AuditAction, AuditCtx, AuditEntry};
-use crate::clock::{Clock, iso, parse_iso};
+use crate::clock::{Clock, iso};
 use crate::db::Db;
 use crate::domain::business_date::{StoreCalendar, format_date};
 use crate::domain::permissions::Perm;
 use crate::error::{AppError, AppResult};
 use approvals::ApprovalStore;
-use pin::{LOCKOUT_MINUTES, MAX_FAILED_ATTEMPTS, PinHasher};
+use pin::{MAX_FAILED_ATTEMPTS, PinHasher};
 use session::{DEFAULT_IDLE_LOCK_MINUTES, Session, SessionInfo, SessionStore};
 use staff::StaffAuthRow;
 
@@ -69,8 +69,8 @@ async fn write_audit(db: &Db, dev: &DeviceCtx, now: DateTime<Utc>, entries: Vec<
     tx.commit().await
 }
 
-/// Verify `pin` for `staff` with the lockout policy (5 failures ⇒ locked for 5 minutes on this device).
-/// Failures and lockouts are audited; a success clears the counter.
+/// Verify `pin` for `staff` (no lockout on repeated wrong PINs).
+/// Failures are audited; a success clears any stale attempt counter.
 async fn check_pin(
     db: &Db,
     auth: &Auth,
@@ -79,67 +79,22 @@ async fn check_pin(
     staff: &StaffAuthRow,
     pin: &str,
 ) -> AppResult<()> {
-    let attempts: Option<(i64, Option<String>)> =
-        sqlx::query_as("SELECT failed_count, locked_until FROM auth_attempts WHERE staff_id = ?1")
-            .bind(&staff.id)
-            .fetch_optional(&db.pool)
-            .await?;
-    let (mut failed, locked_until) = attempts.unwrap_or((0, None));
-    if let Some(until) = locked_until.as_deref().and_then(parse_iso) {
-        if now < until {
-            return Err(AppError::AccountLocked { until: iso(until) });
-        }
-        failed = 0; // the lock has expired: start a fresh window
-    }
     if auth.hasher.verify(pin, &staff.pin_hash) {
         let mut tx = db.write().await?;
         sqlx::query("DELETE FROM auth_attempts WHERE staff_id = ?1").bind(&staff.id).execute(tx.conn()).await?;
         tx.commit().await?;
         return Ok(());
     }
-    failed += 1;
-    let lock = failed >= i64::from(MAX_FAILED_ATTEMPTS);
-    let until = lock.then(|| now + Duration::minutes(LOCKOUT_MINUTES));
-    {
-        let mut tx = db.write().await?;
-        sqlx::query(
-            "INSERT INTO auth_attempts (staff_id, failed_count, locked_until, last_failed_at) VALUES (?1, ?2, ?3, ?4)
-             ON CONFLICT(staff_id) DO UPDATE SET failed_count = excluded.failed_count,
-               locked_until = excluded.locked_until, last_failed_at = excluded.last_failed_at",
-        )
-        .bind(&staff.id)
-        .bind(failed)
-        .bind(until.map(iso))
-        .bind(iso(now))
-        .execute(tx.conn())
-        .await?;
-        tx.commit().await?;
-    }
-    let mut entries = vec![AuditEntry {
+    let entries = vec![AuditEntry {
         action: AuditAction::AUTH_FAILED,
         staff_id: Some(&staff.id),
         approved_by: None,
         entity_type: Some("staff"),
         entity_id: Some(&staff.id),
-        metadata: json!({ "failed_count": failed }),
+        metadata: json!({}),
     }];
-    if lock {
-        entries.push(AuditEntry {
-            action: AuditAction::AUTH_LOCKOUT,
-            staff_id: Some(&staff.id),
-            approved_by: None,
-            entity_type: Some("staff"),
-            entity_id: Some(&staff.id),
-            metadata: json!({ "minutes": LOCKOUT_MINUTES }),
-        });
-    }
     write_audit(db, dev, now, entries).await?;
-    match until {
-        Some(until) => Err(AppError::AccountLocked { until: iso(until) }),
-        None => Err(AppError::InvalidPin {
-            attempts_left: MAX_FAILED_ATTEMPTS.saturating_sub(u32::try_from(failed).unwrap_or(MAX_FAILED_ATTEMPTS)),
-        }),
-    }
+    Err(AppError::InvalidPin { attempts_left: MAX_FAILED_ATTEMPTS })
 }
 
 /// PIN login on this terminal. Replaces any existing session and clears outstanding approvals.

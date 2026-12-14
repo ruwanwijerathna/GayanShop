@@ -6,7 +6,7 @@
   "FORBIDDEN": "You don't have permission to do this.",
   "APPROVAL_REQUIRED": "A supervisor needs to approve this.",
   "INVALID_APPROVAL": "That approval has expired or was already used.",
-  "INVALID_PIN": "Incorrect PIN. {{attempts_left}} attempts left.",
+  "INVALID_PIN": "Incorrect PIN. Please try again.",
   "ACCOUNT_LOCKED": "Too many wrong PINs. Try again after {{until}}.",
   "NOT_FOUND": "Not found.",
   "DATABASE": "The database reported a problem. Your last action was not saved.",
