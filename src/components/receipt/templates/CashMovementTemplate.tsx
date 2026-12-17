@@ -21,8 +21,8 @@ export function CashMovementTemplate({ data, logo, logoDataUrl, storeName }: Cas
     <ReceiptContainer logo={logo} logoDataUrl={logoDataUrl} storeName={storeName || data.store_name}>
       {/* Title */}
       <div className="border border-black py-1 text-center">
-        <p className="font-bold text-xs">{RECEIPT_LABELS.DRAWER_SLIP_TITLE}</p>
-        <p className="text-[11px] font-bold tracking-wide">
+        <p className="font-bold text-[10px]">{RECEIPT_LABELS.DRAWER_SLIP_TITLE}</p>
+        <p className="text-[10px] font-bold tracking-wide">
           {isPayIn
             ? RECEIPT_LABELS.PAY_IN_TITLE
             : isPayOut
@@ -32,7 +32,7 @@ export function CashMovementTemplate({ data, logo, logoDataUrl, storeName }: Cas
       </div>
 
       {/* Details */}
-      <div className="flex flex-col gap-0.5 border-t border-dashed border-black/80 pt-1.5 text-xs">
+      <div className="flex flex-col gap-0.5 border-t border-dashed border-black/80 pt-1.5 text-[10px]">
         <div className="flex justify-between">
           <span className="font-semibold">{RECEIPT_LABELS.DATE} : </span>
           <span className="font-mono">
@@ -53,12 +53,12 @@ export function CashMovementTemplate({ data, logo, logoDataUrl, storeName }: Cas
 
       {/* Amount Box */}
       <div className="my-1 rounded border-2 border-black p-2 text-center">
-        <p className="text-xs font-semibold">{RECEIPT_LABELS.AMOUNT} :</p>
-        <p className="font-mono text-base font-bold tracking-tight">{formatMoney(data.amount)}</p>
+        <p className="text-[10px] font-semibold">{RECEIPT_LABELS.AMOUNT} :</p>
+        <p className="font-mono text-sm font-bold tracking-tight">{formatMoney(data.amount)}</p>
       </div>
 
       {/* Reason */}
-      <div className="flex flex-col gap-0.5 text-xs">
+      <div className="flex flex-col gap-0.5 text-[10px]">
         <span className="font-semibold">{RECEIPT_LABELS.REASON} :</span>
         <p className="rounded bg-neutral-50 p-1 font-sans text-neutral-800 border border-neutral-300">
           {data.reason}
@@ -76,7 +76,7 @@ export function CashMovementTemplate({ data, logo, logoDataUrl, storeName }: Cas
       </div>
 
       {/* Footer Branding */}
-      <div className="flex flex-col items-center gap-0.5 border-t border-dashed border-black/80 pt-2 text-center text-[11px] text-neutral-700 font-sans">
+      <div className="flex flex-col items-center gap-0.5 border-t border-dashed border-black/80 pt-2 text-center text-[8px] text-neutral-700 font-sans">
         <p className="font-medium">{RECEIPT_LABELS.POWERED_BY}</p>
       </div>
     </ReceiptContainer>

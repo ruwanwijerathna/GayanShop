@@ -26,12 +26,12 @@ export function ZReportTemplate({
     <ReceiptContainer logo={logo} logoDataUrl={logoDataUrl} storeName={storeName}>
       {/* Title */}
       <div className="border border-black py-1 text-center">
-        <p className="font-bold text-xs">{RECEIPT_LABELS.Z_REPORT_TITLE}</p>
-        {isReprint && <p className="font-mono text-xs font-bold text-destructive">*** REPRINT ***</p>}
+        <p className="font-bold text-[10px]">{RECEIPT_LABELS.Z_REPORT_TITLE}</p>
+        {isReprint && <p className="font-mono text-[10px] font-bold text-destructive">*** REPRINT ***</p>}
       </div>
 
       {/* Session Details */}
-      <div className="flex flex-col gap-0.5 border-t border-dashed border-black/80 pt-1.5 text-xs">
+      <div className="flex flex-col gap-0.5 border-t border-dashed border-black/80 pt-1.5 text-[10px]">
         <div className="flex justify-between">
           <span className="font-semibold">{RECEIPT_LABELS.BUSINESS_DATE} :</span>
           <span className="font-mono font-bold">{session.business_date}</span>
@@ -63,8 +63,8 @@ export function ZReportTemplate({
       </div>
 
       {/* Sales Summary */}
-      <div className="flex flex-col gap-0.5 border-t border-dashed border-black/80 pt-1.5 text-xs">
-        <p className="font-bold text-[11px] underline">{RECEIPT_LABELS.SALES_SUMMARY}</p>
+      <div className="flex flex-col gap-0.5 border-t border-dashed border-black/80 pt-1.5 text-[10px]">
+        <p className="font-bold text-[10px] underline">{RECEIPT_LABELS.SALES_SUMMARY}</p>
         <div className="flex justify-between">
           <span>{RECEIPT_LABELS.SALES_COUNT} :</span>
           <span className="font-mono font-bold">{report.sales_count}</span>
@@ -90,8 +90,8 @@ export function ZReportTemplate({
       </div>
 
       {/* Payments */}
-      <div className="flex flex-col gap-0.5 border-t border-dashed border-black/80 pt-1.5 text-xs">
-        <p className="font-bold text-[11px] underline">{RECEIPT_LABELS.PAYMENTS}</p>
+      <div className="flex flex-col gap-0.5 border-t border-dashed border-black/80 pt-1.5 text-[10px]">
+        <p className="font-bold text-[10px] underline">{RECEIPT_LABELS.PAYMENTS}</p>
         {report.payments.map((p, idx) => (
           <div key={idx} className="flex justify-between">
             <span className="capitalize">
@@ -109,8 +109,8 @@ export function ZReportTemplate({
       </div>
 
       {/* Drawer Summary */}
-      <div className="flex flex-col gap-0.5 border-t border-dashed border-black/80 pt-1.5 text-xs">
-        <p className="font-bold text-[11px] underline">{RECEIPT_LABELS.DRAWER_SUMMARY}</p>
+      <div className="flex flex-col gap-0.5 border-t border-dashed border-black/80 pt-1.5 text-[10px]">
+        <p className="font-bold text-[10px] underline">{RECEIPT_LABELS.DRAWER_SUMMARY}</p>
         <div className="flex justify-between">
           <span>{RECEIPT_LABELS.OPENING_FLOAT} :</span>
           <span className="font-mono">{formatMoney(session.opening_float).replace("Rs ", "")}</span>
@@ -154,7 +154,7 @@ export function ZReportTemplate({
       </div>
 
       {/* Footer Branding */}
-      <div className="flex flex-col items-center gap-0.5 border-t border-dashed border-black/80 pt-2 text-center text-[11px] text-neutral-700 font-sans">
+      <div className="flex flex-col items-center gap-0.5 border-t border-dashed border-black/80 pt-2 text-center text-[8px] text-neutral-700 font-sans">
         <p className="font-medium">{RECEIPT_LABELS.POWERED_BY}</p>
       </div>
     </ReceiptContainer>

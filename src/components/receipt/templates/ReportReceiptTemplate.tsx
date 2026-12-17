@@ -47,17 +47,17 @@ export function ReportReceiptTemplate({ data, logo, logoDataUrl, storeName }: Re
   return (
     <ReceiptContainer logo={logo} logoDataUrl={logoDataUrl} storeName={storeName}>
       <div className="border border-black py-1 text-center">
-        <p className="text-xs font-bold">{TITLES[data.section]}</p>
+        <p className="text-[10px] font-bold">{TITLES[data.section]}</p>
       </div>
 
-      <div className="flex flex-col gap-0.5 border-b border-dashed border-black/80 pb-1.5 text-[11px]">
+      <div className="flex flex-col gap-0.5 border-b border-dashed border-black/80 pb-1.5 text-[9px]">
         <Line label="Period:" value={data.periodLabel} />
         <Line label="Scope:" value={data.scopeLabel} />
         <Line label="Printed:" value={printedAt} />
       </div>
 
       {data.section === "pnl" && (
-        <div className="flex flex-col gap-1 text-xs">
+        <div className="flex flex-col gap-1 text-[10px]">
           <Line label="Bills" value={String(data.current.sales_count)} />
           <Line label="Total sales" value={formatMoney(data.current.gross_sales)} />
           <Line label="Discounts" value={formatMoney(data.current.discounts)} />
@@ -97,14 +97,14 @@ export function ReportReceiptTemplate({ data, logo, logoDataUrl, storeName }: Re
       )}
 
       {data.section === "staff" && (
-        <div className="flex flex-col gap-1.5 text-xs">
+        <div className="flex flex-col gap-1.5 text-[10px]">
           {data.rows.length === 0 ? (
             <p className="text-center">No sales in this period.</p>
           ) : (
             data.rows.map((r) => (
               <div key={r.staff_id} className="border-b border-dotted border-black/50 pb-1 last:border-b-0">
                 <Line label={r.staff_name} value={formatMoney(r.net_sales)} bold />
-                <div className="flex justify-between text-[11px]">
+                <div className="flex justify-between text-[9px]">
                   <span>
                     Bills: {r.sales_count} · Items: {r.items_sold}
                   </span>
@@ -117,7 +117,7 @@ export function ReportReceiptTemplate({ data, logo, logoDataUrl, storeName }: Re
       )}
 
       {data.section === "returns" && (
-        <div className="flex flex-col gap-1 text-xs">
+        <div className="flex flex-col gap-1 text-[10px]">
           <Line label="Exchanges" value={String(data.report.exchange_count)} bold />
           <Line label="Returned units" value={String(data.report.returned_items)} />
           <Line label="Exchange credit" value={formatMoney(data.report.exchange_credit)} bold />
@@ -138,7 +138,7 @@ export function ReportReceiptTemplate({ data, logo, logoDataUrl, storeName }: Re
       )}
 
       {data.section === "hourly" && (
-        <div className="flex flex-col gap-1 text-xs">
+        <div className="flex flex-col gap-1 text-[10px]">
           {data.rows.length === 0 ? (
             <p className="text-center">No sales in this period.</p>
           ) : (
@@ -154,7 +154,7 @@ export function ReportReceiptTemplate({ data, logo, logoDataUrl, storeName }: Re
       )}
 
       {data.section === "stock" && (
-        <div className="flex flex-col gap-1 text-xs">
+        <div className="flex flex-col gap-1 text-[10px]">
           <Line label="Out of stock" value={String(data.report.out_of_stock_count)} bold />
           <Line label="Low stock (<=5)" value={String(data.report.low_stock_count)} />
           <Line label="Dead stock (30d+)" value={String(data.report.dead_stock_count)} />
@@ -173,7 +173,7 @@ export function ReportReceiptTemplate({ data, logo, logoDataUrl, storeName }: Re
       )}
 
       {data.section === "cash_variance" && (
-        <div className="flex flex-col gap-1 text-xs">
+        <div className="flex flex-col gap-1 text-[10px]">
           <Line label="Closed shifts" value={String(data.report.session_count)} />
           <Line
             label="Short / Over shifts"
