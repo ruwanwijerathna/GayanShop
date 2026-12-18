@@ -141,7 +141,7 @@ export function createCartStore(token: () => string = newToken) {
             key,
             productId: p.id,
             name: p.name,
-            barcode: p.barcode ?? p.sku ?? null,
+            barcode: p.barcode?.trim() || p.sku?.trim() || null,
             listPrice: p.price,
             minPrice: p.min_price,
             unitPrice: p.price,
