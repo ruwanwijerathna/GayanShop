@@ -530,6 +530,10 @@ export function usePrintDismissFailed() {
   return usePrinterMutation(() => unwrap(commands.printDismissFailed()));
 }
 
+export function usePrintClearWaiting() {
+  return usePrinterMutation(() => unwrap(commands.printClearWaiting()));
+}
+
 export function usePrintRecoveryResolve() {
   return usePrinterMutation((printNow: boolean) => unwrap(commands.printRecoveryResolve(printNow)));
 }

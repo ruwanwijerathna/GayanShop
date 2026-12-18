@@ -89,7 +89,10 @@
     "logoSize": "Header image size",
     "zoomIn": "Zoom in",
     "zoomOut": "Zoom out",
-    "logoUnreadable": "That file could not be read as a picture. Try a PNG or JPG."
+    "logoUnreadable": "That file could not be read as a picture. Try a PNG or JPG.",
+    "waitingBanner": "{{count}} receipt(s) waiting in the print queue.",
+    "clearWaiting": "Clear waiting receipts",
+    "clearedWaiting": "Waiting receipts cleared."
   },
   "preview": {
     "title": "Receipt preview",
@@ -106,5 +109,49 @@
   "receiptImage": {
     "sent": "Receipt sent to the printer.",
     "failed": "The receipt couldn't be prepared for printing."
+  },
+  "reportReceipt": {
+    "titles": {
+      "pnl": "PROFIT & LOSS REPORT",
+      "staff": "STAFF SALES REPORT",
+      "returns": "RETURNS & EXCHANGES",
+      "hourly": "PEAK HOURS SALES",
+      "stock": "STOCK HEALTH REPORT",
+      "cash_variance": "CASH VARIANCE REPORT"
+    },
+    "period": "Period:",
+    "scope": "Scope:",
+    "printed": "Printed:",
+    "bills": "Bills",
+    "totalSales": "Total sales",
+    "discounts": "Discounts",
+    "netSales": "Net sales",
+    "averageBill": "Average bill",
+    "itemCost": "Item cost",
+    "grossProfit": "Gross profit",
+    "expenses": "Expenses",
+    "netProfit": "Net profit",
+    "payments": "PAYMENTS",
+    "noSales": "No sales in this period.",
+    "staffStats": "Bills: {{bills}} · Items: {{items}}",
+    "staffDiscount": "Disc: {{amount}}",
+    "exchanges": "Exchanges",
+    "returnedUnits": "Returned units",
+    "exchangeCredit": "Exchange credit",
+    "lateExchanges": "Late (>7d)",
+    "returnedItems": "RETURNED ITEMS",
+    "outOfStock": "Out of stock",
+    "lowStock": "Low stock (<=5)",
+    "deadStock": "Dead stock (30d+)",
+    "deadStockValue": "Dead stock value",
+    "lowOutTop15": "LOW / OUT OF STOCK (TOP 15)",
+    "qtySuffix": "{{count}} qty",
+    "closedShifts": "Closed shifts",
+    "shortOverShifts": "Short / Over shifts",
+    "totalVariance": "Total variance",
+    "totalPayIn": "Total pay in",
+    "totalPayOut": "Total pay out",
+    "noSaleOpens": "No-sale opens",
+    "recentShifts": "RECENT SHIFTS"
   }
 }

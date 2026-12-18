@@ -1,4 +1,5 @@
 import { QrCode } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import type { Logo, PaperWidth, ReceiptData_Serialize as ReceiptData } from "@/db/bindings";
 import { formatMoney } from "@/lib/money";
 import { Barcode128 } from "../Barcode128";
@@ -27,6 +28,8 @@ export function SaleReceiptTemplate({
   qr = false,
   paperWidth,
 }: SaleReceiptTemplateProps) {
+  const { i18n } = useTranslation();
+  const isSi = i18n.resolvedLanguage === "si";
   const { date, time } = formatDateTime(receipt.completed_at || receipt.business_date);
 
   const payments = receipt.payments ?? [];
@@ -101,7 +104,7 @@ export function SaleReceiptTemplate({
             <div className="flex justify-between font-medium">
               <span className="truncate pr-1">
                 <span className="font-mono font-bold mr-1">{idx + 1}.</span>
-                {line.name}
+                {isSi && line.name_si?.trim() ? line.name_si : line.name}
               </span>
             </div>
             <div className="flex justify-between pl-3 text-neutral-800">

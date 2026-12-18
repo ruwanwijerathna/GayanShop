@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { commands } from "@/db/bindings";
 import { err, ok, renderWithProviders } from "@/test/render";
@@ -13,6 +13,7 @@ vi.mock("@/db/bindings", () => ({
     restoreStatus: vi.fn(),
     restoreRecover: vi.fn(),
     listLoginStaff: vi.fn(),
+    verifyOwnerPin: vi.fn(),
   },
 }));
 
@@ -44,10 +45,15 @@ describe("RestoreSettings", () => {
       ]),
     );
     vi.mocked(commands.restoreStage).mockImplementation(() => ok(inspected));
+    vi.mocked(commands.verifyOwnerPin).mockImplementation(() => ok(null));
     renderWithProviders(<RestoreSettings />);
     fireEvent.click(await screen.findByRole("button", { name: /Automatic/ }));
     expect(screen.getByRole("group", { name: "Restore this backup?" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Restore and restart" }));
+    const pinDialog = await screen.findByRole("dialog", { name: "Owner PIN required to restore" });
+    fireEvent.change(within(pinDialog).getByLabelText("PIN"), { target: { value: "1234" } });
+    fireEvent.click(within(pinDialog).getByRole("button", { name: "Confirm" }));
+    await waitFor(() => expect(commands.verifyOwnerPin).toHaveBeenCalledWith("1234"));
     await waitFor(() =>
       expect(commands.restoreStage).toHaveBeenCalledWith(
         "C:\\data\\backups\\auto\\auto-T01-20261109-100000.db",
@@ -56,9 +62,36 @@ describe("RestoreSettings", () => {
     expect(await screen.findByText("The backup is ready. The app is restarting…")).toBeInTheDocument();
   });
 
+  it("does not stage a restore when the Owner PIN is rejected", async () => {
+    vi.mocked(commands.restoreCandidates).mockImplementation(() =>
+      ok([
+        {
+          path: "C:\\data\\backups\\auto\\auto-T01-20261109-100000.db",
+          taken_at: "2026-11-09T04:30:00.000Z",
+          size_bytes: 2_097_152,
+          kind: "auto",
+        },
+      ]),
+    );
+    vi.mocked(commands.verifyOwnerPin).mockImplementation(() =>
+      err({ kind: "INVALID_PIN", attempts_left: 4 }),
+    );
+    renderWithProviders(<RestoreSettings />);
+    fireEvent.click(await screen.findByRole("button", { name: /Automatic/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Restore and restart" }));
+    const pinDialog = await screen.findByRole("dialog", { name: "Owner PIN required to restore" });
+    fireEvent.change(within(pinDialog).getByLabelText("PIN"), { target: { value: "9999" } });
+    fireEvent.click(within(pinDialog).getByRole("button", { name: "Confirm" }));
+    expect(await within(pinDialog).findByRole("alert")).toHaveTextContent(
+      "Invalid Owner PIN. Please try again.",
+    );
+    expect(commands.restoreStage).not.toHaveBeenCalled();
+  });
+
   it("explains a refused backup", async () => {
     vi.mocked(commands.restoreCandidates).mockImplementation(() => ok([]));
     vi.mocked(commands.restorePickFile).mockImplementation(() => ok("D:\\usb\\t02.db"));
+    vi.mocked(commands.verifyOwnerPin).mockImplementation(() => ok(null));
     vi.mocked(commands.restoreStage).mockImplementation(() =>
       err({ kind: "VALIDATION", code: "RESTORE_OTHER_COUNTER", detail: "T02" }),
     );
@@ -66,6 +99,9 @@ describe("RestoreSettings", () => {
     expect(await screen.findByText("No backups on this counter yet.")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Choose a backup file…" }));
     fireEvent.click(await screen.findByRole("button", { name: "Restore and restart" }));
+    const pinDialog = await screen.findByRole("dialog", { name: "Owner PIN required to restore" });
+    fireEvent.change(within(pinDialog).getByLabelText("PIN"), { target: { value: "1234" } });
+    fireEvent.click(within(pinDialog).getByRole("button", { name: "Confirm" }));
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "This backup belongs to another counter (T02). Restore it on that counter.",
     );

@@ -15,6 +15,7 @@ import type {
 } from "@/db/bindings";
 import { CommandError } from "@/db/client";
 import {
+  usePrintClearWaiting,
   usePrinterProfile,
   usePrinterStatus,
   useReceiptHeader,
@@ -123,6 +124,7 @@ export function PrinterSettings() {
 function PrinterCard({ profile }: { profile: ReceiptPrinterProfile | null }) {
   const { t, i18n } = useTranslation("printing");
   const status = usePrinterStatus();
+  const clearWaiting = usePrintClearWaiting();
   const save = useSetPrinterProfile();
   const header = useReceiptHeader();
   const setLogo = useSetReceiptLogo();
@@ -181,6 +183,7 @@ function PrinterCard({ profile }: { profile: ReceiptPrinterProfile | null }) {
 
   const error = [save.error, setLogo.error].find((x) => x instanceof CommandError);
   const health = status.data?.health ?? "not_configured";
+  const waitingCount = (status.data?.queued ?? 0) + (status.data?.failed ?? 0);
 
   const chooseImage = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -287,6 +290,29 @@ function PrinterCard({ profile }: { profile: ReceiptPrinterProfile | null }) {
     >
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_auto]">
         <div className="flex min-w-0 flex-col gap-5">
+          {waitingCount > 0 && (
+            <div
+              role="status"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-sm"
+            >
+              <span className="font-medium">{t("settings.waitingBanner", { count: waitingCount })}</span>
+              <Can perm="SETTINGS_MANAGE">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={clearWaiting.isPending}
+                  onClick={() =>
+                    clearWaiting.mutate(undefined, {
+                      onSuccess: () => toast.success(t("settings.clearedWaiting")),
+                    })
+                  }
+                >
+                  {t("settings.clearWaiting")}
+                </Button>
+              </Can>
+            </div>
+          )}
           {form.kind === "spooler" ? (
             <div className="flex flex-col gap-2">
               <Label htmlFor="printer-name">{t("settings.printerName")}</Label>

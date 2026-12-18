@@ -11,7 +11,7 @@ use tauri_plugin_dialog::DialogExt;
 use tokio::sync::oneshot;
 
 use super::write_ctx;
-use crate::auth::guard::require;
+use crate::auth::guard::require_owner;
 use crate::backup::{self, NoFaults};
 use crate::domain::permissions::Perm;
 use crate::error::{AppError, AppResult};
@@ -51,7 +51,7 @@ fn candidate(path: PathBuf, kind: &str, tz: chrono_tz::Tz) -> Option<RestoreCand
 #[tauri::command]
 #[specta::specta]
 pub async fn restore_candidates(state: State<'_, AppState>) -> AppResult<Vec<RestoreCandidate>> {
-    require(&state.auth, state.clock.as_ref(), Perm::BACKUP_RESTORE, "backup", None)?;
+    require_owner(&state.auth, state.clock.as_ref(), Perm::BACKUP_RESTORE, "backup")?;
     let tz = state.identity()?.ok_or(AppError::NotInitialized)?.calendar.timezone;
     let mut out = Vec::new();
     for (dir, kind) in [("auto", "auto"), ("pre-restore", "pre_restore")] {
@@ -77,7 +77,7 @@ pub async fn restore_candidates(state: State<'_, AppState>) -> AppResult<Vec<Res
 #[specta::specta]
 pub async fn restore_pick_file(app: AppHandle, state: State<'_, AppState>) -> AppResult<Option<String>> {
     if state.identity()?.is_some() {
-        require(&state.auth, state.clock.as_ref(), Perm::BACKUP_RESTORE, "backup", None)?;
+        require_owner(&state.auth, state.clock.as_ref(), Perm::BACKUP_RESTORE, "backup")?;
     }
     let (tx, rx) = oneshot::channel();
     app.dialog().file().add_filter("GayanShop backup", &["db"]).pick_file(move |file| {
@@ -100,7 +100,7 @@ fn restart_soon(app: &AppHandle) {
 #[tauri::command]
 #[specta::specta]
 pub async fn restore_stage(app: AppHandle, state: State<'_, AppState>, path: String) -> AppResult<Inspected> {
-    let actor = require(&state.auth, state.clock.as_ref(), Perm::BACKUP_RESTORE, "backup", None)?;
+    let actor = require_owner(&state.auth, state.clock.as_ref(), Perm::BACKUP_RESTORE, "backup")?;
     let ctx = write_ctx(&state)?;
     let tz = state.identity()?.ok_or(AppError::NotInitialized)?.calendar.timezone;
     let version = app.package_info().version.to_string();

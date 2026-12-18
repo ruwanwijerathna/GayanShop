@@ -89,7 +89,10 @@
     "logoSize": "ශීර්ෂ රූපයේ ප්‍රමාණය (Zoom)",
     "zoomIn": "විශාල කරන්න (Zoom in)",
     "zoomOut": "කුඩා කරන්න (Zoom out)",
-    "logoUnreadable": "එම ගොනුව රූපයක් ලෙස කියවිය නොහැකි විය. PNG හෝ JPG උත්සාහ කරන්න."
+    "logoUnreadable": "එම ගොනුව රූපයක් ලෙස කියවිය නොහැකි විය. PNG හෝ JPG උත්සාහ කරන්න.",
+    "waitingBanner": "මුද්‍රණ පෝලිමේ රිසිට්පත් {{count}}ක් රැඳී ඇත.",
+    "clearWaiting": "රැඳී ඇති රිසිට්පත් ඉවත් කරන්න",
+    "clearedWaiting": "රැඳී ඇති රිසිට්පත් ඉවත් කරන ලදී."
   },
   "preview": {
     "title": "රිසිට්පත් පෙරදසුන",
@@ -106,5 +109,49 @@
   "receiptImage": {
     "sent": "බිල්පත මුද්‍රණයට යවන ලදී.",
     "failed": "බිල්පත මුද්‍රණයට සූදානම් කළ නොහැකි විය."
+  },
+  "reportReceipt": {
+    "titles": {
+      "pnl": "ලාභ හා අලාභ වාර්තාව",
+      "staff": "සේවක විකුණුම් වාර්තාව",
+      "returns": "ආපසු භාරගැනීම් සහ මාරුකිරීම්",
+      "hourly": "උපරිම විකුණුම් පැය",
+      "stock": "තොග තත්ත්ව වාර්තාව",
+      "cash_variance": "මුදල් වෙනස්කම් වාර්තාව"
+    },
+    "period": "කාල සීමාව:",
+    "scope": "විෂය පථය:",
+    "printed": "මුද්‍රණය කළේ:",
+    "bills": "බිල්පත්",
+    "totalSales": "මුළු විකුණුම්",
+    "discounts": "වට්ටම්",
+    "netSales": "ශුද්ධ විකුණුම්",
+    "averageBill": "සාමාන්‍ය බිල්පත",
+    "itemCost": "භාණ්ඩ පිරිවැය",
+    "grossProfit": "දළ ලාභය",
+    "expenses": "වියදම්",
+    "netProfit": "ශුද්ධ ලාභය",
+    "payments": "ගෙවීම්",
+    "noSales": "මෙම කාල සීමාවේ විකුණුම් නැත.",
+    "staffStats": "බිල්පත්: {{bills}} · භාණ්ඩ: {{items}}",
+    "staffDiscount": "වට්ටම්: {{amount}}",
+    "exchanges": "මාරුකිරීම්",
+    "returnedUnits": "ආපසු භාරගත් ඒකක",
+    "exchangeCredit": "මාරුකළ මුදල",
+    "lateExchanges": "ප්‍රමාද (>දින 7)",
+    "returnedItems": "ආපසු භාරගත් භාණ්ඩ",
+    "outOfStock": "තොග අවසන්",
+    "lowStock": "අඩු තොග (<=5)",
+    "deadStock": "අලෙවි නොවන තොග (දින 30+)",
+    "deadStockValue": "අලෙවි නොවන තොග වටිනාකම",
+    "lowOutTop15": "අඩු / තොග අවසන් (ප්‍රධාන 15)",
+    "qtySuffix": "{{count}} ක්",
+    "closedShifts": "වසා දැමූ මුර",
+    "shortOverShifts": "අඩු / වැඩි මුර",
+    "totalVariance": "මුළු වෙනස",
+    "totalPayIn": "මුළු තැන්පතු",
+    "totalPayOut": "මුළු ලබාගැනීම්",
+    "noSaleOpens": "විකුණුම් නොමැති විවෘත කිරීම්",
+    "recentShifts": "මෑත මුර"
   }
 }

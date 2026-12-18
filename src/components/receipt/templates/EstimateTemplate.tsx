@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import type { Logo } from "@/db/bindings";
 import { formatMoney } from "@/lib/money";
 import { RECEIPT_LABELS } from "../labels";
@@ -12,6 +13,8 @@ export interface EstimateTemplateProps {
 }
 
 export function EstimateTemplate({ data, logo, logoDataUrl, storeName }: EstimateTemplateProps) {
+  const { i18n } = useTranslation();
+  const isSi = i18n.resolvedLanguage === "si";
   const { date, time } = formatDateTime(data.created_at);
 
   return (
@@ -61,7 +64,7 @@ export function EstimateTemplate({ data, logo, logoDataUrl, storeName }: Estimat
           <div key={idx} className="flex flex-col">
             <span className="font-medium truncate">
               <span className="font-mono font-bold mr-1">{idx + 1}.</span>
-              {line.name}
+              {isSi && line.name_si?.trim() ? line.name_si : line.name}
             </span>
             <div className="flex justify-between pl-3 text-neutral-800">
               <span className="font-mono">

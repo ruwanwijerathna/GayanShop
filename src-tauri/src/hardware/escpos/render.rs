@@ -231,6 +231,7 @@ pub fn z_report(store: &str, z: &Value, layout: Layout, tz: Tz) -> Vec<u8> {
 pub fn test_page(store: &str, footer: &str, layout: Layout, tz: Tz, now: &str, logo: Option<&Logo>) -> Vec<u8> {
     let line = |name: &str, qty: i64, unit: i64| ReceiptLine {
         name: name.to_owned(),
+        name_si: None,
         qty,
         list_price: unit,
         unit_price: unit,

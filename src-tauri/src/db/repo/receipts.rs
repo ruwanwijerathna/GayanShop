@@ -14,6 +14,8 @@ use crate::error::{AppError, AppResult};
 #[derive(Debug, Clone, Serialize, FromRow, PartialEq, Eq, Type)]
 pub struct ReceiptLine {
     pub name: String,
+    #[specta(optional)]
+    pub name_si: Option<String>,
     #[specta(type = specta_typescript::Number)]
     pub qty: i64,
     #[specta(type = specta_typescript::Number)]
@@ -42,6 +44,8 @@ pub struct ReceiptPayment {
 #[derive(Debug, Clone, Serialize, FromRow, PartialEq, Eq, Type)]
 pub struct ReceiptReturn {
     pub name: String,
+    #[specta(optional)]
+    pub name_si: Option<String>,
     #[specta(type = specta_typescript::Number)]
     pub qty: i64,
     /// What the customer paid for these units (the credit this line gives).
@@ -113,8 +117,10 @@ pub async fn load(pool: &SqlitePool, order_id: &str) -> AppResult<ReceiptData> {
     .await?
     .ok_or_else(|| AppError::not_found("order"))?;
     let lines: Vec<ReceiptLine> = sqlx::query_as(
-        "SELECT name, qty, list_price, unit_price, line_gross, line_discount, line_total
-         FROM order_items WHERE order_id = ?1 ORDER BY line_no",
+        "SELECT oi.name, p.name_si AS name_si, oi.qty, oi.list_price, oi.unit_price, oi.line_gross, oi.line_discount, oi.line_total
+         FROM order_items oi
+         LEFT JOIN products p ON p.id = oi.product_id
+         WHERE oi.order_id = ?1 ORDER BY oi.line_no",
     )
     .bind(order_id)
     .fetch_all(pool)
@@ -126,9 +132,10 @@ pub async fn load(pool: &SqlitePool, order_id: &str) -> AppResult<ReceiptData> {
     .fetch_all(pool)
     .await?;
     let returns: Vec<ReceiptReturn> = sqlx::query_as(
-        "SELECT oi.name AS name, r.qty AS qty, r.line_total AS value, so.receipt_no AS original_receipt_no
+        "SELECT oi.name AS name, p.name_si AS name_si, r.qty AS qty, r.line_total AS value, so.receipt_no AS original_receipt_no
          FROM order_returns r
          JOIN order_items oi ON oi.id = r.source_item_id
+         LEFT JOIN products p ON p.id = oi.product_id
          JOIN orders so ON so.id = oi.order_id
          WHERE r.order_id = ?1 ORDER BY r.rowid",
     )

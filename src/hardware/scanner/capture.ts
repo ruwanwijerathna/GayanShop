@@ -3,10 +3,15 @@
 //
 // - Prefix mode (deterministic): the scanner sends F13 (or Ctrl+Shift+F12) first, so capture opens before the
 //   first character and nothing can leak anywhere. Every key up to the suffix Enter is swallowed.
-// - Timing fallback (unconfigured scanners): keys ≤ 30 ms apart, ≥ 6 characters, ended by Enter. The first key
+// - Timing fallback (unconfigured scanners): keys ≤ 65 ms apart, ≥ 6 characters, ended by Enter. The first key
 //   is let through (we can't know yet); from the second fast key on, keys are provisionally swallowed and
 //   buffered. A scan then removes the one leaked character; a burst that turns out to be human typing (a gap
-//   over 30 ms, a non-character key, or Enter too early) is replayed into the focused field with setRangeText.
+//   over maxGap, a non-character key, or Enter too early) is replayed into the focused field with setRangeText.
+// - Gaps are measured between the keys' hardware timestamps (`event.timeStamp`), not when the handler runs: a
+//   busy main thread (a re-render, a refetch) queues the scanner's keys and then delivers them late, which
+//   must not look like a person pausing. The silence timer can still fire first during such a stall, so its
+//   flush is provisional: if the next key's timestamp shows it belonged to the same burst, the replayed text
+//   is taken back out of the field and the scan carries on.
 // - The scan's Enter is always swallowed, so it can't submit a form or press a focused Pay button, and F-keys
 //   are swallowed while capture is open, so no shortcut fires mid-scan.
 // - IME composition is ignored entirely.
@@ -14,8 +19,8 @@ import { decodeKey } from "./decode";
 
 export interface CaptureOptions {
   onScan: (code: string) => void;
-  /** Clock in ms (tests inject a fake one). */
-  now?: () => number;
+  /** When a key was pressed, in ms: its hardware timestamp by default (tests inject a fake clock). */
+  now?: (e: KeyboardEvent) => number;
   /** Largest gap between two scanner keys. */
   maxGap?: number;
   /** Shortest code the timing fallback accepts. */
@@ -60,13 +65,14 @@ function swallow(e: KeyboardEvent) {
 }
 
 /** Insert or delete text at the caret the way typing would, so React's onChange sees it. */
-function edit(el: Editable, text: string, start: number, end: number) {
+function edit(el: Editable, text: string, start: number, end: number): boolean {
   try {
     el.setRangeText(text, start, end, "end");
   } catch {
-    return; // e.g. type="number", which has no selection API: nothing we can safely do
+    return false; // e.g. type="number", which has no selection API: nothing we can safely do
   }
   el.dispatchEvent(new Event("input", { bubbles: true }));
+  return true;
 }
 
 export class ScannerCapture {
@@ -82,11 +88,21 @@ export class ScannerCapture {
   /** Where the first (let-through) key went. */
   private target: Editable | null = null;
   private timer: ReturnType<typeof setTimeout> | null = null;
+  /** The burst the silence timer just flushed, kept so a late-delivered key of the same scan can resume it. */
+  private flushed: {
+    buf: string;
+    typed: string;
+    last: number;
+    provisional: boolean;
+    target: Editable | null;
+    /** What the flush typed back into `target` ("" if nothing). */
+    replayed: string;
+  } | null = null;
 
   constructor(opts: CaptureOptions) {
     this.opts = {
-      now: () => performance.now(),
-      maxGap: 30,
+      now: (e) => (e.timeStamp > 0 ? e.timeStamp : performance.now()),
+      maxGap: 65,
       minLength: 6,
       prefixTimeout: 300,
       ...opts,
@@ -102,6 +118,7 @@ export class ScannerCapture {
     if (e.isComposing || e.keyCode === 229) return;
 
     if (isPrefix(e)) {
+      this.flushed = null;
       this.flushHuman();
       swallow(e);
       this.mode = "prefix";
@@ -126,8 +143,10 @@ export class ScannerCapture {
 
     if (MODIFIERS.has(e.code)) return;
 
-    const now = this.opts.now();
-    if (this.mode === "timing" && now - this.last > this.opts.maxGap) this.flushHuman();
+    const now = this.opts.now(e);
+    if (this.mode === "idle") this.resume(now);
+    else if (now - this.last > this.opts.maxGap) this.flushHuman();
+    this.flushed = null;
 
     if (isEnter(e)) {
       if (this.mode !== "timing") return;
@@ -183,9 +202,44 @@ export class ScannerCapture {
     this.clearTimer();
     this.timer = setTimeout(() => {
       this.timer = null;
-      if (this.mode === "prefix") this.reset();
-      else this.flushHuman();
+      if (this.mode === "prefix") {
+        this.reset();
+        return;
+      }
+      const snapshot = {
+        buf: this.buf,
+        typed: this.typed,
+        last: this.last,
+        provisional: this.provisional,
+        target: this.target,
+      };
+      const replayed = this.flushHuman();
+      if (snapshot.buf !== "") this.flushed = { ...snapshot, replayed };
     }, ms);
+  }
+
+  /**
+   * The silence timer flushed a burst, but this key was pressed within maxGap of its last key: the main thread
+   * was stalled and the scan is still going. Take the replayed characters back out and pick the burst up again.
+   */
+  private resume(now: number) {
+    const f = this.flushed;
+    this.flushed = null;
+    if (f === null || now - f.last > this.opts.maxGap) return;
+    if (f.replayed !== "") {
+      const el = f.target;
+      if (el === null || el !== editable(document.activeElement)) return;
+      const pos = el.selectionStart;
+      const start = pos === null ? -1 : pos - f.replayed.length;
+      if (pos === null || start < 0 || el.value.slice(start, pos) !== f.replayed) return;
+      edit(el, "", start, pos);
+    }
+    this.mode = "timing";
+    this.buf = f.buf;
+    this.typed = f.typed;
+    this.last = f.last;
+    this.provisional = f.provisional;
+    this.target = f.target;
   }
 
   private clearTimer() {
@@ -193,16 +247,20 @@ export class ScannerCapture {
     this.timer = null;
   }
 
-  /** Not a scan after all: give the swallowed characters back to the field they were meant for. */
-  private flushHuman() {
+  /** Not a scan after all: give the swallowed characters back to the field they were meant for. Returns them. */
+  private flushHuman(): string {
+    let replayed = "";
     if (this.mode === "timing" && this.provisional) {
       const el = editable(document.activeElement);
       if (el !== null && el === this.target) {
         const rest = [...this.typed].slice(1).join(""); // the first key already landed by itself
-        edit(el, rest, el.selectionStart ?? el.value.length, el.selectionEnd ?? el.value.length);
+        if (edit(el, rest, el.selectionStart ?? el.value.length, el.selectionEnd ?? el.value.length)) {
+          replayed = rest;
+        }
       }
     }
     this.reset();
+    return replayed;
   }
 
   /** A scan: take back the one character that leaked into the focused field before we knew. */

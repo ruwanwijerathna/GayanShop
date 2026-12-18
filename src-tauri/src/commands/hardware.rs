@@ -175,6 +175,18 @@ pub async fn print_dismiss_failed(app: AppHandle, state: State<'_, AppState>) ->
     Ok(())
 }
 
+/// Settings → Printer → "Clear waiting receipts": all queued or failed jobs are abandoned and audited.
+#[tauri::command]
+#[specta::specta]
+pub async fn print_clear_waiting(app: AppHandle, state: State<'_, AppState>) -> AppResult<()> {
+    let actor = require(&state.auth, state.clock.as_ref(), Perm::SETTINGS_MANAGE, "printer", None)?;
+    let ids = print_jobs::waiting_ids(&state.db.pool, RECEIPT_PRINTER).await?;
+    print_jobs::abandon(&state.db, &write_ctx(&state)?, &actor, &ids, "cleared_in_settings").await?;
+    emit_changed(&app, &["audit_logs"]);
+    changed(&app, &state);
+    Ok(())
+}
+
 /// The startup prompt: print the jobs left from before the restart, or skip them (abandoned, audited).
 #[tauri::command]
 #[specta::specta]

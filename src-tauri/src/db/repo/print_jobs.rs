@@ -184,3 +184,13 @@ pub async fn failed_ids(pool: &SqlitePool, printer_key: &str) -> AppResult<Vec<S
         .fetch_all(pool)
         .await?)
 }
+
+/// Every queued or failed job of one printer (what Settings → Printer → "Clear waiting receipts" dismisses).
+pub async fn waiting_ids(pool: &SqlitePool, printer_key: &str) -> AppResult<Vec<String>> {
+    Ok(sqlx::query_scalar(
+        "SELECT id FROM print_jobs WHERE printer_key = ?1 AND status IN ('queued', 'failed') ORDER BY created_at",
+    )
+    .bind(printer_key)
+    .fetch_all(pool)
+    .await?)
+}

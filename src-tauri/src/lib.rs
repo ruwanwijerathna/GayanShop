@@ -173,6 +173,7 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
         commands::hardware::print_receipt_image,
         commands::hardware::print_retry,
         commands::hardware::print_dismiss_failed,
+        commands::hardware::print_clear_waiting,
         commands::hardware::print_recovery_resolve,
         commands::pos::cart_save_current,
         commands::pos::cart_discard_current,

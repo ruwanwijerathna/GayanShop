@@ -22,6 +22,7 @@ vi.mock("@/db/bindings", () => ({
     listSystemPrinters: vi.fn(),
     receiptHeader: vi.fn(),
     setReceiptLogo: vi.fn(),
+    printClearWaiting: vi.fn(),
   },
 }));
 
@@ -66,6 +67,7 @@ beforeEach(() => {
   vi.mocked(commands.printTestPage).mockImplementation(() => ok(null));
   vi.mocked(commands.receiptHeader).mockImplementation(() => ok(HEADER));
   vi.mocked(commands.setReceiptLogo).mockImplementation(() => ok(null));
+  vi.mocked(commands.printClearWaiting).mockImplementation(() => ok(null));
   vi.mocked(commands.listSystemPrinters).mockImplementation(() => ok(["XP-80C", "Microsoft Print to PDF"]));
 });
 
@@ -246,5 +248,15 @@ describe("PrinterSettings", () => {
     renderAs(["SALE_CREATE"]);
     await screen.findByText("Not set up");
     expect(screen.queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
+  });
+
+  it("clears waiting receipts from printer settings", async () => {
+    vi.mocked(commands.printerStatus).mockImplementation(() =>
+      ok({ health: "not_configured" as const, fault: null, queued: 2, failed: 0, recovered: 0 }),
+    );
+    renderAs();
+    expect(await screen.findByText("2 receipt(s) waiting in the print queue.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Clear waiting receipts" }));
+    await waitFor(() => expect(commands.printClearWaiting).toHaveBeenCalledTimes(1));
   });
 });

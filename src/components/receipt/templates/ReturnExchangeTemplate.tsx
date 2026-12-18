@@ -1,4 +1,5 @@
 import { QrCode } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import type { Logo, PaperWidth, ReceiptData_Serialize as ReceiptData } from "@/db/bindings";
 import { formatMoney } from "@/lib/money";
 import { Barcode128 } from "../Barcode128";
@@ -26,6 +27,8 @@ export function ReturnExchangeTemplate({
   qr = false,
   paperWidth,
 }: ReturnExchangeTemplateProps) {
+  const { i18n } = useTranslation();
+  const isSi = i18n.resolvedLanguage === "si";
   const { date, time } = formatDateTime(receipt.completed_at || receipt.business_date);
 
   const payments = receipt.payments ?? [];
@@ -94,7 +97,7 @@ export function ReturnExchangeTemplate({
             <div key={idx} className="flex flex-col">
               <span className="font-medium truncate">
                 <span className="font-mono font-bold mr-1">{idx + 1}.</span>
-                {line.name}
+                {isSi && line.name_si?.trim() ? line.name_si : line.name}
               </span>
               <div className="flex justify-between pl-3 text-neutral-800">
                 <span className="font-mono">
@@ -117,7 +120,7 @@ export function ReturnExchangeTemplate({
             <div key={idx} className="flex flex-col">
               <span className="font-medium truncate">
                 <span className="font-mono font-bold mr-1">{idx + 1}.</span>
-                {ret.name}
+                {isSi && ret.name_si?.trim() ? ret.name_si : ret.name}
               </span>
               <div className="flex justify-between pl-3 text-neutral-800">
                 <span className="font-mono text-[9px]">

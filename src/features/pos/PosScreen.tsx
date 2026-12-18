@@ -345,7 +345,7 @@ function Till() {
 
   /** Enter in the scan field: an exact barcode/SKU first, then the highlighted search result. */
   const enterQuery = async () => {
-    const q = query.trim();
+    const q = (scanRef.current?.value ?? query).trim();
     if (q === "") return;
     const exact = await lookupProductMatches(q).catch(() => []);
     setQuery("");

@@ -33,7 +33,9 @@
     "confirm": "Restore and restart",
     "staging": "Checking the backup…",
     "cancel": "Cancel",
-    "restarting": "The backup is ready. The app is restarting…"
+    "restarting": "The backup is ready. The app is restarting…",
+    "pinTitle": "Owner PIN required to restore",
+    "pinDescription": "Enter the Owner PIN to replace the current database with this backup and restart."
   },
   "recovery": {
     "title": "Finish the restore",

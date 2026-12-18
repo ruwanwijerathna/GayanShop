@@ -25,6 +25,7 @@ export interface CashMovementPrintData {
 
 export interface EstimateLine {
   name: string;
+  name_si?: string | null;
   qty: number;
   unit_price: number;
   total: number;

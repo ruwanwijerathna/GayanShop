@@ -1,6 +1,7 @@
 import { FolderSearch, History, TriangleAlert } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { OwnerPinDialog } from "@/components/auth/OwnerPinDialog";
 import { SettingsCard } from "@/components/common/SettingsCard";
 import { Button } from "@/components/ui/button";
 import { CommandError } from "@/db/client";
@@ -27,6 +28,7 @@ export function RestoreSettings() {
   const stage = useRestoreStage();
   const [chosen, setChosen] = useState<string | null>(null);
   const [picking, setPicking] = useState(false);
+  const [pinOpen, setPinOpen] = useState(false);
   const error = stage.error instanceof CommandError ? translateError(i18n.t, stage.error.error) : null;
 
   const pick = async () => {
@@ -112,7 +114,7 @@ export function RestoreSettings() {
                 variant="destructive"
                 className="h-9 rounded-lg px-4 text-sm font-medium"
                 disabled={stage.isPending}
-                onClick={() => stage.mutate(chosen)}
+                onClick={() => setPinOpen(true)}
               >
                 {stage.isPending ? t("restore.staging") : t("restore.confirm")}
               </Button>
@@ -129,6 +131,18 @@ export function RestoreSettings() {
           )}
         </div>
       )}
+      <OwnerPinDialog
+        open={pinOpen}
+        title={t("restore.pinTitle")}
+        description={t("restore.pinDescription")}
+        busy={stage.isPending}
+        busyLabel={t("restore.staging")}
+        onCancel={() => setPinOpen(false)}
+        onSuccess={() => {
+          setPinOpen(false);
+          if (chosen) stage.mutate(chosen);
+        }}
+      />
     </SettingsCard>
   );
 }

@@ -1,9 +1,11 @@
 import { render, screen } from "@testing-library/react";
+import { I18nextProvider } from "react-i18next";
 import { describe, expect, it } from "vitest";
 import type { ReceiptData_Serialize as ReceiptData, ZReport_Serialize as ZReportData } from "@/db/bindings";
+import { createI18n } from "@/i18n";
 import { RECEIPT_LABELS } from "./labels";
 import { SinhalaReceiptTemplate } from "./SinhalaReceiptTemplate";
-import { CashMovementTemplate, EstimateTemplate, ZReportTemplate } from "./templates";
+import { CashMovementTemplate, EstimateTemplate, ReportReceiptTemplate, ZReportTemplate } from "./templates";
 
 const SAMPLE_RECEIPT: ReceiptData = {
   order_id: "order-123",
@@ -237,5 +239,66 @@ describe("Specialized Receipt Templates", () => {
     expect(screen.getByText("EST-20261120-001")).toBeInTheDocument();
     expect(screen.getByText("Kamal Perera")).toBeInTheDocument();
     expect(screen.getByText("Rs 14,000.00")).toBeInTheDocument();
+  });
+
+  it("uses Sinhala product names and Sinhala report receipt labels when language is si", () => {
+    const siI18n = createI18n("si");
+    render(
+      <I18nextProvider i18n={siI18n}>
+        <SinhalaReceiptTemplate
+          receipt={{
+            ...SAMPLE_RECEIPT,
+            lines: [
+              {
+                name: "Cotton Shirt Blue L",
+                name_si: "නිල් කපු කමිසය",
+                qty: 2,
+                list_price: 120000,
+                unit_price: 115000,
+                line_gross: 240000,
+                line_discount: 10000,
+                line_total: 230000,
+              },
+            ],
+          }}
+        />
+        <ReportReceiptTemplate
+          data={{
+            section: "pnl",
+            periodLabel: "අද",
+            scopeLabel: "සියලු කවුන්ටර",
+            current: {
+              range: { from: "2026-12-17", to: "2026-12-17" },
+              device_id: null,
+              sales_count: 5,
+              void_count: 0,
+              void_value: 0,
+              gross_sales: 100000,
+              discounts: 0,
+              net_sales: 100000,
+              tax_collected: 0,
+              customer_orders: 0,
+              customer_attached_bp: 0,
+              avg_basket: 20000,
+              quick_sale_net: 0,
+              unknown_cost_net: 0,
+              payments: [],
+              sales_cost: null,
+              allocation_variance: null,
+              cogs: null,
+              gross_profit: null,
+              operating_expenses: null,
+              net_profit: null,
+              gross_margin_bp: null,
+              stock_write_offs: null,
+            },
+          }}
+        />
+      </I18nextProvider>,
+    );
+    expect(screen.getByText("නිල් කපු කමිසය")).toBeInTheDocument();
+    expect(screen.queryByText("Cotton Shirt Blue L")).not.toBeInTheDocument();
+    expect(screen.getByText("ලාභ හා අලාභ වාර්තාව")).toBeInTheDocument();
+    expect(screen.getByText("මුළු විකුණුම්")).toBeInTheDocument();
   });
 });

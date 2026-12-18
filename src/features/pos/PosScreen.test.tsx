@@ -461,11 +461,11 @@ describe("PosScreen", () => {
     const token = cartStore.getState().token;
     key("F9");
     const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByLabelText(/Cash received/i)).toHaveFocus();
     fireEvent.change(within(dialog).getByLabelText(/Cash received/i), { target: { value: "500" } });
     expect(within(dialog).getByText("Rs 50.00")).toBeInTheDocument();
     // Who made the sale is required: no number, no sale.
     const complete = within(dialog).getByRole("button", { name: "Pay Now" });
-    expect(within(dialog).getByLabelText("Salesperson no.")).toHaveFocus();
     expect(within(dialog).getByLabelText("Salesperson no.")).toHaveValue("1");
     fireEvent.change(within(dialog).getByLabelText("Salesperson no."), { target: { value: "0" } });
     expect(complete).toBeDisabled();

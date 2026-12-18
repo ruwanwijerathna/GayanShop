@@ -224,6 +224,8 @@ export const commands = {
 	printRetry: () => typedError<null, AppError>(__TAURI_INVOKE("print_retry")),
 	/**  The banner's "Reprint later": failed jobs are dropped (abandoned, audited). The sales stand. */
 	printDismissFailed: () => typedError<null, AppError>(__TAURI_INVOKE("print_dismiss_failed")),
+	/**  Settings → Printer → "Clear waiting receipts": all queued or failed jobs are abandoned and audited. */
+	printClearWaiting: () => typedError<null, AppError>(__TAURI_INVOKE("print_clear_waiting")),
 	/**  The startup prompt: print the jobs left from before the restart, or skip them (abandoned, audited). */
 	printRecoveryResolve: (printNow: boolean) => typedError<null, AppError>(__TAURI_INVOKE("print_recovery_resolve", { printNow })),
 	cartSaveCurrent: (input: CartInput_Deserialize) => typedError<null, AppError>(__TAURI_INVOKE("cart_save_current", { input })),
@@ -2505,7 +2507,7 @@ export type ReceiptData_Deserialize = {
 	business_date: string,
 	completed_at: string,
 	cashier: string,
-	lines: ReceiptLine[],
+	lines: ReceiptLine_Deserialize[],
 	item_count: number,
 	gross_sales: number,
 	discount_total: number,
@@ -2513,7 +2515,7 @@ export type ReceiptData_Deserialize = {
 	payments: ReceiptPayment_Deserialize[],
 	change_due: number,
 	/**  Goods handed back in this exchange (empty on an ordinary sale). */
-	returns: ReceiptReturn[],
+	returns: ReceiptReturn_Deserialize[],
 	/**  Credit from the returned goods, applied against `grand_total` (0 on an ordinary sale). */
 	exchange_credit: number,
 	/**  `07X XXX X123`, or `None` when no customer was attached (or the profile was erased). */
@@ -2530,7 +2532,7 @@ export type ReceiptData_Serialize = {
 	business_date: string,
 	completed_at: string,
 	cashier: string,
-	lines: ReceiptLine[],
+	lines: ReceiptLine_Serialize[],
 	item_count: number,
 	gross_sales: number,
 	discount_total: number,
@@ -2538,7 +2540,7 @@ export type ReceiptData_Serialize = {
 	payments: ReceiptPayment_Serialize[],
 	change_due: number,
 	/**  Goods handed back in this exchange (empty on an ordinary sale). */
-	returns: ReceiptReturn[],
+	returns: ReceiptReturn_Serialize[],
 	/**  Credit from the returned goods, applied against `grand_total` (0 on an ordinary sale). */
 	exchange_credit: number,
 	/**  `07X XXX X123`, or `None` when no customer was attached (or the profile was erased). */
@@ -2573,8 +2575,22 @@ export type ReceiptImage = {
 	data: number[],
 };
 
-export type ReceiptLine = {
+export type ReceiptLine = ReceiptLine_Serialize | ReceiptLine_Deserialize;
+
+export type ReceiptLine_Deserialize = {
 	name: string,
+	name_si?: string | null,
+	qty: number,
+	list_price: number,
+	unit_price: number,
+	line_gross: number,
+	line_discount: number,
+	line_total: number,
+};
+
+export type ReceiptLine_Serialize = {
+	name: string,
+	name_si?: string | null,
 	qty: number,
 	list_price: number,
 	unit_price: number,
@@ -2645,8 +2661,23 @@ export type ReceiptPrinterProfile_Serialize = {
 };
 
 /**  A returned item on an exchange receipt: what the customer handed back and what it was credited at. */
-export type ReceiptReturn = {
+export type ReceiptReturn = ReceiptReturn_Serialize | ReceiptReturn_Deserialize;
+
+/**  A returned item on an exchange receipt: what the customer handed back and what it was credited at. */
+export type ReceiptReturn_Deserialize = {
 	name: string,
+	name_si?: string | null,
+	qty: number,
+	/**  What the customer paid for these units (the credit this line gives). */
+	value: number,
+	/**  Receipt number of the sale the goods came from. */
+	original_receipt_no: string,
+};
+
+/**  A returned item on an exchange receipt: what the customer handed back and what it was credited at. */
+export type ReceiptReturn_Serialize = {
+	name: string,
+	name_si?: string | null,
 	qty: number,
 	/**  What the customer paid for these units (the credit this line gives). */
 	value: number,

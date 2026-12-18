@@ -33,7 +33,9 @@
     "confirm": "Restore කර නැවත ආරම්භ කරන්න",
     "staging": "Backup පරීක්ෂා කරමින්…",
     "cancel": "අවලංගු කරන්න",
-    "restarting": "Backup සූදානම්. යෙදුම නැවත ආරම්භ වෙමින්…"
+    "restarting": "Backup සූදානම්. යෙදුම නැවත ආරම්භ වෙමින්…",
+    "pinTitle": "Restore කිරීමට හිමිකරුගේ PIN අංකය අවශ්‍යයි",
+    "pinDescription": "වත්මන් දත්ත ගබඩාව මෙම Backup එකෙන් ප්‍රතිස්ථාපනය කර නැවත ආරම්භ කිරීමට හිමිකරුගේ PIN අංකය ඇතුළත් කරන්න."
   },
   "recovery": {
     "title": "Restore අවසන් කරන්න",

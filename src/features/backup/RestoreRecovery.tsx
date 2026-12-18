@@ -51,7 +51,7 @@ export function RestoreRecovery() {
             })}
           </p>
         )}
-        <fieldset className="flex flex-col gap-3">
+        <fieldset className="flex min-w-0 flex-col gap-3">
           <legend className="mb-2 text-lg font-semibold">{t("recovery.chooseMode")}</legend>
           {modes.map((m) => (
             <Button
@@ -60,7 +60,7 @@ export function RestoreRecovery() {
               size="pos-lg"
               variant={mode === m ? "default" : "outline"}
               aria-pressed={mode === m}
-              className="h-auto flex-col items-start py-3 text-left"
+              className="h-auto w-full flex-col items-start whitespace-normal py-3 text-left"
               onClick={() => setMode(m)}
             >
               <span>{t(`recovery.mode.${m}`)}</span>

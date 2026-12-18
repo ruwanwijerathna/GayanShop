@@ -94,7 +94,7 @@ export function PaymentDialog({ open, due, pending, error, onPay, onCancel }: Pa
 
   const defaultStaffNo = session?.staff_no != null ? String(session.staff_no) : "";
   const [soldBy, setSoldBy] = useState(defaultStaffNo);
-  const soldByRef = useRef<HTMLInputElement>(null);
+  const amountRef = useRef<HTMLInputElement>(null);
   const soldByNo = parseStaffNo(soldBy);
 
   const rows: PaymentRow[] = useMemo(
@@ -143,7 +143,7 @@ export function PaymentDialog({ open, due, pending, error, onPay, onCancel }: Pa
         className="max-h-[94vh] max-w-3xl overflow-y-auto"
         onOpenAutoFocus={(e) => {
           e.preventDefault();
-          soldByRef.current?.focus();
+          amountRef.current?.focus();
         }}
       >
         <DialogHeader>
@@ -202,6 +202,7 @@ export function PaymentDialog({ open, due, pending, error, onPay, onCancel }: Pa
               <Label htmlFor="pay-amount">{method === "cash" ? t("pay.tendered") : t("pay.amount")}</Label>
               <Input
                 id="pay-amount"
+                ref={amountRef}
                 className="h-14 text-2xl tabular-nums"
                 inputMode="decimal"
                 autoComplete="off"
@@ -229,7 +230,6 @@ export function PaymentDialog({ open, due, pending, error, onPay, onCancel }: Pa
               <Label htmlFor="pay-salesperson">{t("pay.salesperson")}</Label>
               <Input
                 id="pay-salesperson"
-                ref={soldByRef}
                 className="h-12 w-full text-lg tabular-nums"
                 inputMode="numeric"
                 autoComplete="off"

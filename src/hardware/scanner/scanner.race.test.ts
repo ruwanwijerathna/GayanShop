@@ -30,7 +30,12 @@ interface Press {
   shift?: boolean;
   ctrl?: boolean;
   composing?: boolean;
+  /** The key's hardware timestamp (`event.timeStamp`); defaults to the fake wall clock at dispatch. */
+  at?: number;
 }
+
+/** Hardware timestamps of dispatched keys, for the capture's clock. */
+const stamps = new WeakMap<KeyboardEvent, number>();
 
 /**
  * Dispatch a keydown where the focus is, then emulate the browser's default action (jsdom has none): a
@@ -48,6 +53,7 @@ function press(p: Press): KeyboardEvent {
     bubbles: true,
     cancelable: true,
   });
+  stamps.set(e, p.at ?? Date.now());
   target.dispatchEvent(e);
   if (e.defaultPrevented) return e;
   if (key === "Enter") {
@@ -102,7 +108,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   scans = [];
   shortcuts = [];
-  capture = new ScannerCapture({ onScan: (c) => scans.push(c), now: () => Date.now() });
+  capture = new ScannerCapture({ onScan: (c) => scans.push(c), now: (e) => stamps.get(e) ?? Date.now() });
   window.addEventListener("keydown", capture.handleKeyDown, { capture: true });
   window.addEventListener("keydown", onShortcut);
 });
@@ -161,18 +167,25 @@ describe("timing fallback", () => {
   it("replays a fast burst without Enter into the input (it was a person)", () => {
     const input = mountInput();
     burst("123456", 10, { enter: false });
-    vi.advanceTimersByTime(50);
+    vi.advanceTimersByTime(80);
     expect(scans).toEqual([]);
     expect(input.value).toBe("123456");
   });
 
-  it("replays a burst that pauses longer than 30 ms", () => {
+  it("replays a burst that pauses longer than maxGap", () => {
     const input = mountInput();
     burst("123", 10, { enter: false });
-    vi.advanceTimersByTime(40);
-    type("45", 80);
+    vi.advanceTimersByTime(80);
+    type("45", 100);
     expect(input.value).toBe("12345");
     expect(scans).toEqual([]);
+  });
+
+  it("captures a scan even when USB HID jitter causes 45 ms key gaps", () => {
+    const input = mountInput();
+    burst("4791234567890", 45);
+    expect(scans).toEqual(["4791234567890"]);
+    expect(input.value).toBe("");
   });
 
   it("treats a short fast burst plus Enter as typing and lets that Enter through", () => {
@@ -188,8 +201,69 @@ describe("timing fallback", () => {
   it("replays in a Sinhala layout what the person actually typed", () => {
     const input = mountInput();
     burst("12345", 10, { enter: false, layout: "si" });
-    vi.advanceTimersByTime(50);
+    vi.advanceTimersByTime(80);
     expect(input.value).toBe("෧෨෩෪෫");
+  });
+});
+
+/**
+ * A scan pressed 5 ms per key whose delivery stalls for `stall` ms after key `after` (a re-render, a refetch):
+ * the wall clock jumps, but the keys' hardware timestamps stay 5 ms apart. `runTimers` false delivers the late
+ * keys before the silence timer can fire (input ahead of timers); true lets the timer fire first.
+ */
+function stalledScan(code: string, after: number, stall: number, runTimers: boolean) {
+  const start = Date.now();
+  const keys = [...code];
+  keys.forEach((c, i) => {
+    press({ code: DIGIT(c), key: c, at: start + i * 5 });
+    if (i + 1 === after) {
+      if (runTimers) vi.advanceTimersByTime(stall);
+      else vi.setSystemTime(Date.now() + stall);
+    }
+  });
+  press({ code: "Enter", key: "Enter", at: start + keys.length * 5 });
+}
+
+describe("main-thread stalls mid-scan (keys delivered late)", () => {
+  const EAN = "4791234567890";
+
+  it.each([1, 2, 3, 6, 9, 13])("keeps the scan whole when the silence timer fires after key %i", (after) => {
+    const input = mountInput();
+    stalledScan(EAN, after, 120, true);
+    expect(scans).toEqual([EAN]);
+    expect(input.value).toBe("");
+  });
+
+  it.each([1, 3, 6])("keeps the scan whole when the late keys arrive before the timer (key %i)", (after) => {
+    const input = mountInput();
+    stalledScan(EAN, after, 120, false);
+    expect(scans).toEqual([EAN]);
+    expect(input.value).toBe("");
+  });
+
+  it("keeps the scan whole when focus is not in a field", () => {
+    stalledScan(EAN, 2, 120, true);
+    expect(scans).toEqual([EAN]);
+  });
+
+  it("keeps text the person typed before the scan", () => {
+    const input = mountInput();
+    input.value = "ab ";
+    input.setSelectionRange(3, 3);
+    stalledScan(EAN, 3, 120, true);
+    expect(scans).toEqual([EAN]);
+    expect(input.value).toBe("ab ");
+  });
+
+  it("still treats a real pause between key presses as a person typing", () => {
+    const input = mountInput();
+    const start = Date.now();
+    ["1", "2", "3"].forEach((c, i) => press({ code: DIGIT(c), key: c, at: start + i * 5 }));
+    vi.advanceTimersByTime(120);
+    ["4", "5", "6", "7"].forEach((c, i) => press({ code: DIGIT(c), key: c, at: start + 120 + i * 5 }));
+    vi.advanceTimersByTime(120);
+    expect(scans).toEqual([]);
+    expect(input.value).toBe("1234567");
   });
 });
 

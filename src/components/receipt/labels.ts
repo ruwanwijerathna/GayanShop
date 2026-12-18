@@ -7,10 +7,10 @@ export const RECEIPT_LABELS = {
   CASHIER: "අයකැමි",
   CUSTOMER: "පාරිභෝගික",
   ITEMS_COUNT: "භාණ්ඩ ගණන",
-  SUBTOTAL: "Subtotal",
-  TOTAL: "TOTAL",
-  PAID: "Cash",
-  CHANGE: "Change",
+  SUBTOTAL: "උප එකතුව",
+  TOTAL: "මුළු එකතුව",
+  PAID: "ගෙවූ මුදල",
+  CHANGE: "ඉතිරි මුදල",
   DISCOUNT: "වට්ටම් (Discount)",
   EXCHANGE_POLICY: "මිලදී ගත් භාණ්ඩ මාරු කිරීම සඳහා දින 7ක් ඇතුලත බිල්පත සමඟ භාණ්ඩය රැගෙන එන්න.",
   THANK_YOU: "ස්තූතියි, නැවත පැමිණෙන්න!",
@@ -22,7 +22,7 @@ export const RECEIPT_LABELS = {
   NEW_ITEMS: "මිලදී ගත් නව භාණ්ඩ",
   RETURNED_ITEMS: "ආපසු භාරගත් භාණ්ඩ",
   EXCHANGE_CREDIT: "මාරුකළ මුදල (ණය හිමිකම)",
-  GROSS_TOTAL: "Gross Total",
+  GROSS_TOTAL: "මුළු මුදල",
   AMOUNT_DUE: "ගෙවිය යුතු ශේෂය",
 
   // Z-Report
