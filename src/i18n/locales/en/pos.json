@@ -1,6 +1,6 @@
 {
   "scanner": {
-    "notFound": "Not found: {{code}}"
+    "notFound": "No product found for barcode: {{code}}"
   },
   "title": "Till",
   "scan": {

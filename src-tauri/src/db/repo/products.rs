@@ -339,6 +339,55 @@ pub fn latin_match_query(query: &str) -> Option<String> {
     (!tokens.is_empty()).then(|| tokens.join(" "))
 }
 
+fn escape_like(query: &str) -> String {
+    let mut out = String::with_capacity(query.len());
+    for c in query.chars() {
+        if matches!(c, '\\' | '%' | '_') {
+            out.push('\\');
+        }
+        out.push(c);
+    }
+    out
+}
+
+/// Prioritized barcode/SKU substring search: exact → prefix → suffix → contains.
+async fn search_code_matches(
+    pool: &SqlitePool,
+    store_id: &str,
+    query: &str,
+    limit: i64,
+) -> AppResult<Vec<ProductSummary>> {
+    let escaped = escape_like(query);
+    let prefix = format!("{escaped}%");
+    let suffix = format!("%{escaped}");
+    let contains = format!("%{escaped}%");
+    let sql = format!(
+        "SELECT {SUMMARY_COLS} FROM products p
+         WHERE p.store_id = ?1 AND p.deleted_at IS NULL AND p.is_active = 1
+           AND (p.barcode LIKE ?5 ESCAPE '\\' OR p.sku LIKE ?5 ESCAPE '\\')
+         ORDER BY
+           CASE
+             WHEN p.barcode = ?2 OR p.sku = ?2 THEN 0
+             WHEN p.barcode LIKE ?3 ESCAPE '\\' OR p.sku LIKE ?3 ESCAPE '\\' THEN 1
+             WHEN p.barcode LIKE ?4 ESCAPE '\\' OR p.sku LIKE ?4 ESCAPE '\\' THEN 2
+             ELSE 3
+           END,
+           p.name COLLATE NOCASE,
+           p.id
+         LIMIT ?6"
+    );
+    let rows: Vec<SummaryRow> = sqlx::query_as(&sql)
+        .bind(store_id)
+        .bind(query)
+        .bind(&prefix)
+        .bind(&suffix)
+        .bind(&contains)
+        .bind(limit)
+        .fetch_all(pool)
+        .await?;
+    rows.into_iter().map(SummaryRow::into_summary).collect()
+}
+
 /// Type-ahead search over English names, SKUs and barcodes (unicode61 prefix index) or, when the query
 /// contains Sinhala letters, over Sinhala names (trigram substring index). Active products only. An exact
 /// barcode/SKU hit is listed first.
@@ -377,12 +426,11 @@ pub async fn search(pool: &SqlitePool, store_id: &str, query: &str, limit: u32) 
         sqlx::query_as(&SQL_SEARCH_LATIN).bind(fts).bind(store_id).bind(limit).fetch_all(pool).await?
     };
     let mut hits: Vec<ProductSummary> = rows.into_iter().map(SummaryRow::into_summary).collect::<AppResult<_>>()?;
-    let looks_like_code = query.len() >= 4 && query.chars().all(|c| c.is_ascii_alphanumeric() || c == '-');
-    if looks_like_code {
-        let exact = lookup_code_matches(pool, store_id, query).await?;
-        if !exact.is_empty() {
-            hits.retain(|h| !exact.iter().any(|e| e.id == h.id));
-            hits.splice(0..0, exact);
+    if !query.chars().any(is_sinhala) && query.chars().count() >= 2 && !query.chars().any(char::is_whitespace) {
+        let code_hits = search_code_matches(pool, store_id, query, limit).await?;
+        if !code_hits.is_empty() {
+            hits.retain(|h| !code_hits.iter().any(|c| c.id == h.id));
+            hits.splice(0..0, code_hits);
             hits.truncate(usize::try_from(limit).unwrap_or(usize::MAX));
         }
     }
@@ -1032,6 +1080,7 @@ mod tests {
         assert_eq!(latin_match_query("  Bucket-10L ").as_deref(), Some("\"bucket\"* \"10l\"*"));
         assert_eq!(latin_match_query("\"x\" OR name:*").as_deref(), Some("\"x\"* \"or\"* \"name\"*"));
         assert_eq!(latin_match_query("  -- ** "), None);
+        assert_eq!(escape_like("100%_\\a"), "100\\%\\_\\\\a");
     }
 
     #[test]

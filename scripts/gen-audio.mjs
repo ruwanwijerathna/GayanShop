@@ -43,22 +43,28 @@ function wav(samples) {
 }
 
 const CUES = {
-  tick: [[880, 40]], // item added
-  error: [
-    [220, 80],
-    [0, 40],
-    [220, 80],
-  ], // unknown barcode
-  approval: [[660, 90]], // approval required
-  complete: [
-    [660, 80],
-    [990, 110],
-  ], // sale complete (rising)
-  warning: [[440, 150]], // printer / system problem
+  tick: { segments: [[880, 40]], gain: 0.5 }, // item added
+  error: {
+    segments: [
+      [440, 110],
+      [0, 50],
+      [330, 160],
+    ],
+    gain: 0.8,
+  }, // unknown barcode
+  approval: { segments: [[660, 90]], gain: 0.5 }, // approval required
+  complete: {
+    segments: [
+      [660, 80],
+      [990, 110],
+    ],
+    gain: 0.5,
+  }, // sale complete (rising)
+  warning: { segments: [[440, 150]], gain: 0.5 }, // printer / system problem
 };
 
 mkdirSync(OUT, { recursive: true });
-for (const [name, segments] of Object.entries(CUES)) {
-  writeFileSync(join(OUT, `${name}.wav`), wav(synth(segments)));
+for (const [name, { segments, gain }] of Object.entries(CUES)) {
+  writeFileSync(join(OUT, `${name}.wav`), wav(synth(segments, gain)));
 }
 process.stdout.write(`gen-audio: wrote ${Object.keys(CUES).length} cues to src/assets/audio\n`);

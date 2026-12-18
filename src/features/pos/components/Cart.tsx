@@ -114,7 +114,12 @@ function CartRow(props: {
         aria-label={t("cart.select", { name: line.name })}
         aria-pressed={props.selected}
       >
-        <span className="w-full truncate text-lg font-medium">{line.name}</span>
+        <span className="flex w-full items-baseline gap-2">
+          <span className="min-w-0 truncate text-lg font-medium">{line.name}</span>
+          {line.barcode && (
+            <span className="shrink-0 font-mono text-xs text-muted-foreground">{line.barcode}</span>
+          )}
+        </span>
         <span className="w-full truncate text-sm text-muted-foreground">
           {line.productId === null && `${t("cart.quickSale")} · `}
           {t("cart.each", { price: formatMoney(line.unitPrice) })}

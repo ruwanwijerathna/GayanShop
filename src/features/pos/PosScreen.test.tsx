@@ -387,7 +387,7 @@ describe("PosScreen", () => {
   it("toasts an unknown barcode and pre-fills Quick Sale, never a modal", async () => {
     await renderTill();
     await scan("2000123456781");
-    expect(await screen.findByText("Not found: 2000123456781")).toBeInTheDocument();
+    expect(await screen.findByText("No product found for barcode: 2000123456781")).toBeInTheDocument();
     expect(screen.getByLabelText(/Quick sale/)).toHaveValue("2000123456781 ");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });

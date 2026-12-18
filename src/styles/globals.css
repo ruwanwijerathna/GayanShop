@@ -172,13 +172,19 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Cart-add flash (≤150 ms) and qty bump (120 ms); colour/opacity/transform only, never layout. */
+/* Cart-add highlight (~3 s) and qty bump (120 ms); colour/opacity/transform only, never layout. */
 @keyframes row-flash {
-  from {
+  0% {
     background-color: var(--success-surface);
+    box-shadow: inset 4px 0 0 var(--primary);
   }
-  to {
+  70% {
+    background-color: var(--success-surface);
+    box-shadow: inset 4px 0 0 var(--primary);
+  }
+  100% {
     background-color: transparent;
+    box-shadow: inset 4px 0 0 transparent;
   }
 }
 @keyframes qty-bump {
@@ -187,7 +193,7 @@
   }
 }
 @utility animate-row-flash {
-  animation: row-flash 150ms ease-out;
+  animation: row-flash 3s ease-out;
 }
 @utility animate-qty-bump {
   animation: qty-bump 120ms ease-out;
