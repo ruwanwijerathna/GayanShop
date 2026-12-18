@@ -95,6 +95,13 @@ function clampQty(qty: number): number {
   return Math.min(MAX_LINE_QTY, Math.max(1, Math.trunc(qty)));
 }
 
+function scaledDiscount(line: CartLine, nextQty: number): Money {
+  const cap = line.unitPrice * nextQty;
+  if (line.lineDiscount <= 0 || line.qty <= 0) return 0;
+  const scaled = Math.floor((line.lineDiscount * nextQty) / line.qty);
+  return Math.max(0, Math.min(scaled, cap));
+}
+
 let quickSeq = 0;
 
 export function createCartStore(token: () => string = newToken) {
@@ -114,13 +121,17 @@ export function createCartStore(token: () => string = newToken) {
 
       addProduct: (p) =>
         set((s) => {
-          // A repeat scan bumps the line still at list price; an edited line stays as the cashier left it.
-          const same = s.lines.find(
-            (l) => l.productId === p.id && l.unitPrice === p.price && l.lineDiscount === 0,
-          );
+          // Prefer a line still at list price without a discount; if only a discounted line at list price
+          // exists, bump its qty and scale its line discount across all units.
+          const same =
+            s.lines.find((l) => l.productId === p.id && l.unitPrice === p.price && l.lineDiscount === 0) ??
+            s.lines.find((l) => l.productId === p.id && l.unitPrice === p.price);
           if (same) {
+            const nextQty = clampQty(same.qty + 1);
             return {
-              lines: s.lines.map((l) => (l === same ? { ...l, qty: clampQty(l.qty + 1) } : l)),
+              lines: s.lines.map((l) =>
+                l === same ? { ...l, qty: nextQty, lineDiscount: scaledDiscount(l, nextQty) } : l,
+              ),
               selectedKey: same.key,
               touch: bump(s, same.key),
             };
@@ -163,17 +174,20 @@ export function createCartStore(token: () => string = newToken) {
         }),
 
       setQty: (key, qty) =>
-        mapLine(key, (l) => ({
-          ...l,
-          qty: clampQty(qty),
-          lineDiscount: Math.min(l.lineDiscount, l.unitPrice * clampQty(qty)),
-        })),
+        mapLine(key, (l) => {
+          const nextQty = clampQty(qty);
+          return {
+            ...l,
+            qty: nextQty,
+            lineDiscount: scaledDiscount(l, nextQty),
+          };
+        }),
       increment: (key, by) =>
         set((s) => ({
           lines: s.lines.map((l) => {
             if (l.key !== key) return l;
-            const qty = clampQty(l.qty + by);
-            return { ...l, qty, lineDiscount: Math.min(l.lineDiscount, l.unitPrice * qty) };
+            const nextQty = clampQty(l.qty + by);
+            return { ...l, qty: nextQty, lineDiscount: scaledDiscount(l, nextQty) };
           }),
           touch: by > 0 ? bump(s, key) : s.touch,
         })),

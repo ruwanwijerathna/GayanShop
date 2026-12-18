@@ -76,11 +76,23 @@ describe("cart store", () => {
     s.getState().increment("a", 2);
     s.getState().setLineDiscount("a", 2_500);
     s.getState().setQty("a", 1);
-    expect(s.getState().lines[0]).toMatchObject({ qty: 1, lineDiscount: 1_000 });
+    expect(s.getState().lines[0]).toMatchObject({ qty: 1, lineDiscount: 833 });
     s.getState().setQty("a", 0);
     expect(s.getState().lines[0]?.qty).toBe(1);
     s.getState().setQty("a", 1e9);
     expect(s.getState().lines[0]?.qty).toBe(9_999);
+  });
+
+  it("scales a line discount across all units when qty is incremented or re-added", () => {
+    const s = store();
+    const item = product("a", 10_000);
+    s.getState().addProduct(item);
+    s.getState().setLineDiscount("a", 500); // 5% on 1 unit
+    s.getState().increment("a", 1);
+    expect(s.getState().lines[0]).toMatchObject({ qty: 2, lineDiscount: 1_000 });
+    s.getState().addProduct(item);
+    expect(s.getState().lines).toHaveLength(1);
+    expect(s.getState().lines[0]).toMatchObject({ qty: 3, lineDiscount: 1_500 });
   });
 
   it("clears the override reason when the price goes back to list", () => {
