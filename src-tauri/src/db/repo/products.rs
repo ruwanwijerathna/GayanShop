@@ -176,12 +176,23 @@ pub static SQL_LOOKUP_SKU: LazyLock<String> = LazyLock::new(|| {
          WHERE p.store_id = ?1 AND p.sku = ?2 AND p.deleted_at IS NULL AND p.is_active = 1"
     )
 });
-/// English type-ahead: `products_fts` (unicode61, prefix indexes), then the products PK.
+/// English type-ahead: `products_fts` (unicode61, prefix indexes), prioritising exact/prefix/substring
+/// product-name matches ahead of SKU/code matches.
 pub static SQL_SEARCH_LATIN: LazyLock<String> = LazyLock::new(|| {
     format!(
         "SELECT {SUMMARY_COLS} FROM products_fts f JOIN products p ON p.id = f.id
          WHERE products_fts MATCH ?1 AND p.store_id = ?2 AND p.deleted_at IS NULL AND p.is_active = 1
-         ORDER BY f.rank LIMIT ?3"
+         ORDER BY
+           CASE
+             WHEN LOWER(p.name) = LOWER(?4) THEN 0
+             WHEN LOWER(p.name) LIKE LOWER(?5) ESCAPE '\\' THEN 1
+             WHEN LOWER(p.name) LIKE LOWER(?6) ESCAPE '\\' THEN 2
+             ELSE 3
+           END,
+           f.rank,
+           p.name COLLATE NOCASE,
+           p.id
+         LIMIT ?3"
     )
 });
 /// Sinhala substring search (3+ characters): `products_fts_si` (trigram), then the products PK.
@@ -423,10 +434,25 @@ pub async fn search(pool: &SqlitePool, store_id: &str, query: &str, limit: u32) 
         let Some(fts) = latin_match_query(query) else {
             return Ok(Vec::new());
         };
-        sqlx::query_as(&SQL_SEARCH_LATIN).bind(fts).bind(store_id).bind(limit).fetch_all(pool).await?
+        let escaped = escape_like(query);
+        let prefix = format!("{escaped}%");
+        let contains = format!("%{escaped}%");
+        sqlx::query_as(&SQL_SEARCH_LATIN)
+            .bind(fts)
+            .bind(store_id)
+            .bind(limit)
+            .bind(query)
+            .bind(prefix)
+            .bind(contains)
+            .fetch_all(pool)
+            .await?
     };
     let mut hits: Vec<ProductSummary> = rows.into_iter().map(SummaryRow::into_summary).collect::<AppResult<_>>()?;
-    if !query.chars().any(is_sinhala) && query.chars().count() >= 2 && !query.chars().any(char::is_whitespace) {
+    if !query.chars().any(is_sinhala)
+        && query.chars().count() >= 2
+        && !query.chars().any(char::is_whitespace)
+        && query.chars().any(|c| c.is_ascii_digit())
+    {
         let code_hits = search_code_matches(pool, store_id, query, limit).await?;
         if !code_hits.is_empty() {
             hits.retain(|h| !code_hits.iter().any(|c| c.id == h.id));
