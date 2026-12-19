@@ -39,11 +39,14 @@ export function toExchangeInput(source: ExchangeSource, picks: ReturnPicks): Exc
 }
 
 /**
- * The customer pays the replacement total minus the credit, never a negative amount (no cash refunds, no credit
- * notes): `short` is true when the replacement is worth less than the returned goods.
+ * The customer pays the replacement total minus the credit, or receives a cash refund when the returned
+ * goods are worth more than the replacement.
  */
-export function amountDue(replacementTotal: Money, credit: Money): { due: Money; short: boolean } {
+export function amountDue(
+  replacementTotal: Money,
+  credit: Money,
+): { due: Money; refund: Money; short: boolean } {
   return replacementTotal < credit
-    ? { due: 0, short: true }
-    : { due: replacementTotal - credit, short: false };
+    ? { due: 0, refund: credit - replacementTotal, short: false }
+    : { due: replacementTotal - credit, refund: 0, short: false };
 }

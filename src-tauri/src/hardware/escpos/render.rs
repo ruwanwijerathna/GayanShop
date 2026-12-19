@@ -105,8 +105,12 @@ fn receipt_with_banner(r: &ReceiptData, layout: Layout, tz: Tz, logo: Option<&Lo
             p.pair(&format!("  {} x (sale {})", ret.qty, ret.original_receipt_no), &format!("-{}", amt(ret.value)));
         }
         p.pair("Exchange credit", &format!("-{}", amt(r.exchange_credit)));
-        let due = r.grand_total - r.exchange_credit;
-        p.bold(true).pair("TO PAY", &rs(due)).bold(false);
+        let diff = r.grand_total - r.exchange_credit;
+        if diff < 0 {
+            p.bold(true).pair("REFUND", &rs(-diff)).bold(false);
+        } else {
+            p.bold(true).pair("TO PAY", &rs(diff)).bold(false);
+        }
     }
     for pay in &r.payments {
         match pay.tendered {

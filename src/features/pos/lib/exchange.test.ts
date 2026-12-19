@@ -61,9 +61,9 @@ describe("credit", () => {
 });
 
 describe("amountDue", () => {
-  it("charges only the difference and never goes negative", () => {
-    expect(amountDue(12_000, 10_000)).toEqual({ due: 2_000, short: false });
-    expect(amountDue(10_000, 10_000)).toEqual({ due: 0, short: false });
-    expect(amountDue(8_000, 10_000)).toEqual({ due: 0, short: true });
+  it("charges the difference or calculates the refund when replacement is cheaper", () => {
+    expect(amountDue(12_000, 10_000)).toEqual({ due: 2_000, refund: 0, short: false });
+    expect(amountDue(10_000, 10_000)).toEqual({ due: 0, refund: 0, short: false });
+    expect(amountDue(8_000, 10_000)).toEqual({ due: 0, refund: 2_000, short: false });
   });
 });

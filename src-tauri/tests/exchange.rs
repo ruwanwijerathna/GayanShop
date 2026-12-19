@@ -189,24 +189,19 @@ async fn returning_a_line_in_pieces_credits_exactly_what_was_paid_and_never_more
 }
 
 #[tokio::test]
-async fn never_a_refund_the_replacement_must_be_worth_at_least_the_returned_goods() {
+async fn refunds_the_difference_when_replacement_is_worth_less_than_returned_goods() {
     let t = till().await;
     let (_, mug, item, _) = bucket_sale(&t).await;
-    let before = t.count("SELECT COUNT(*) FROM orders").await;
-    // 2 buckets = 855.00 back, but the replacement is only 1 mug (250.00).
-    let short = exchanging(cart("ex-short", vec![line(&mug, 25_000, 1)], vec![]), &[(&item, 2)]);
-    assert_eq!(code(sell_at(&t, CASHIER, &short, None, SOLD_ON).await.unwrap_err()), "EXCHANGE_REPLACEMENT_TOO_LOW");
-    // Paying the whole replacement instead of the difference is a mismatch, not a quiet overpayment.
-    let over = exchanging(cart("ex-over", vec![line(&mug, 25_000, 4)], vec![cash(100_000, None)]), &[(&item, 2)]);
-    assert_eq!(code(sell_at(&t, CASHIER, &over, None, SOLD_ON).await.unwrap_err()), "PAYMENT_MISMATCH");
-    assert_eq!(t.count("SELECT COUNT(*) FROM orders").await, before, "refused exchanges write nothing");
-    assert_eq!(t.count("SELECT COUNT(*) FROM stock_movements WHERE reason = 'return'").await, 0);
-    // An even swap costs nothing: one bucket back (427.50 paid) for a 427.50 pail.
-    let pail = t.stocked("Pail", 42_750, &[(3, 10_000)]).await;
-    let even = exchanging(cart("ex-even", vec![line(&pail, 42_750, 1)], vec![]), &[(&item, 1)]);
-    let r = sell_at(&t, CASHIER, &even, None, SOLD_ON).await.unwrap();
-    assert_eq!((r.grand_total, r.exchange_credit, r.change_due), (42_750, 42_750, 0));
+    // 2 buckets = 855.00 back, replacement is 1 mug (250.00) -> 605.00 cash refund via pay_out.
+    let refund_ex = exchanging(cart("ex-refund", vec![line(&mug, 25_000, 1)], vec![]), &[(&item, 2)]);
+    let r = sell_at(&t, CASHIER, &refund_ex, None, SOLD_ON).await.unwrap();
+    assert_eq!((r.grand_total, r.exchange_credit, r.change_due), (25_000, 85_500, 0));
     assert_eq!(t.count("SELECT COUNT(*) FROM order_payments WHERE order_id = (SELECT id FROM orders WHERE receipt_no = 'T01-261108002')").await, 0);
+    assert_eq!(t.count("SELECT COALESCE(SUM(amount), 0) FROM cash_movements WHERE type = 'pay_out'").await, 60_500);
+    // Paying the whole replacement instead of 0 when a refund is due is still rejected.
+    let mug2 = t.stocked("Mug 2", 25_000, &[(5, 10_000)]).await;
+    let over = exchanging(cart("ex-over", vec![line(&mug2, 25_000, 1)], vec![cash(25_000, None)]), &[(&item, 1)]);
+    assert_eq!(code(sell_at(&t, CASHIER, &over, None, SOLD_ON).await.unwrap_err()), "PAYMENT_MISMATCH");
 }
 
 async fn second_cashier(t: &Till) {

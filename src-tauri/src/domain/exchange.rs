@@ -36,22 +36,14 @@ pub fn is_late(sold_on: NaiveDate, today: NaiveDate, window_days: i64) -> bool {
     days_since(sold_on, today) > window_days
 }
 
-/// Why an exchange cannot proceed on the money alone.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
-pub enum ExchangeRuleError {
-    #[error("the replacement ({replacement}) must be worth at least the returned goods ({returned})")]
-    ReplacementBelowReturned { replacement: i64, returned: i64 },
+/// What the customer pays at the till: replacement total minus the value of the returned goods (never negative).
+pub fn amount_due(replacement_total: i64, returned_value: i64) -> i64 {
+    (replacement_total - returned_value).max(0)
 }
 
-/// What the customer pays at the till: replacement total minus the value of the returned goods.
-pub fn amount_due(replacement_total: i64, returned_value: i64) -> Result<i64, ExchangeRuleError> {
-    if replacement_total < returned_value {
-        return Err(ExchangeRuleError::ReplacementBelowReturned {
-            replacement: replacement_total,
-            returned: returned_value,
-        });
-    }
-    Ok(replacement_total - returned_value)
+/// Cash refunded to the customer when the returned goods are worth more than the replacement goods.
+pub fn refund_due(replacement_total: i64, returned_value: i64) -> i64 {
+    (returned_value - replacement_total).max(0)
 }
 
 #[cfg(test)]
@@ -93,13 +85,13 @@ mod tests {
     }
 
     #[test]
-    fn customer_pays_only_the_difference_and_never_receives_money() {
-        assert_eq!(amount_due(1_500, 1_000), Ok(500));
-        assert_eq!(amount_due(1_000, 1_000), Ok(0));
-        assert_eq!(
-            amount_due(900, 1_000),
-            Err(ExchangeRuleError::ReplacementBelowReturned { replacement: 900, returned: 1_000 })
-        );
+    fn customer_pays_difference_or_receives_refund_when_replacement_is_cheaper() {
+        assert_eq!(amount_due(1_500, 1_000), 500);
+        assert_eq!(refund_due(1_500, 1_000), 0);
+        assert_eq!(amount_due(1_000, 1_000), 0);
+        assert_eq!(refund_due(1_000, 1_000), 0);
+        assert_eq!(amount_due(900, 1_000), 0);
+        assert_eq!(refund_due(900, 1_000), 100);
     }
 
     proptest! {

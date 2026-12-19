@@ -965,18 +965,21 @@ function Till() {
                   </span>
                 </p>
                 <p className="flex items-baseline justify-between text-xl font-bold">
-                  <span>{t("exchange.toPay")}</span>
-                  <span className="tabular-nums" data-testid="exchange-to-pay">
-                    {formatMoney(owed.due)}
+                  <span>
+                    {owed.refund > 0 && lines.length > 0 ? t("exchange.refundCustomer") : t("exchange.toPay")}
+                  </span>
+                  <span
+                    className={cn(
+                      "tabular-nums",
+                      owed.refund > 0 && lines.length > 0 && "text-amber-600 dark:text-amber-400",
+                    )}
+                    data-testid={owed.refund > 0 && lines.length > 0 ? "exchange-refund" : "exchange-to-pay"}
+                  >
+                    {formatMoney(owed.refund > 0 && lines.length > 0 ? owed.refund : owed.due)}
                   </span>
                 </p>
                 {lines.length === 0 && (
                   <p className="text-sm text-muted-foreground">{t("exchange.needReplacement")}</p>
-                )}
-                {owed.short && lines.length > 0 && (
-                  <p role="alert" className="text-sm text-destructive">
-                    {t("exchange.tooLow", { credit: formatMoney(credit) })}
-                  </p>
                 )}
                 <div className="flex gap-2">
                   <Button type="button" variant="outline" size="pos" onClick={() => run("exchange")}>
@@ -1053,6 +1056,7 @@ function Till() {
         <PaymentDialog
           open={approval === null}
           due={exchange ? owed.due : priced.grand_total}
+          refund={exchange ? owed.refund : 0}
           pending={checkout.isPending}
           error={payError}
           onPay={(payments, soldByNo) => pay(payments, soldByNo, null)}

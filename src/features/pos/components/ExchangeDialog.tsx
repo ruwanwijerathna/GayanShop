@@ -9,10 +9,12 @@ import { Label } from "@/components/ui/label";
 import type { ExchangeSource } from "@/db/bindings";
 import { CommandError } from "@/db/client";
 import { useBillSuggestions, useExchangeLookup } from "@/db/hooks";
+import { useScanHandler } from "@/hardware/scanner/ScannerProvider";
 import { useDebounced } from "@/hooks/useDebounced";
 import { translateError } from "@/i18n";
 import { playCue } from "@/lib/audio";
 import { formatMoney } from "@/lib/money";
+import { isBillNumber } from "@/lib/receipt";
 import { cn } from "@/lib/utils";
 import { lineCredit, pickedUnits, totalCredit, type ReturnPicks } from "../lib/exchange";
 import type { ExchangeDraft } from "../store/cart.store";
@@ -38,7 +40,9 @@ export function ExchangeDialog({ draft, initialReceipt = null, onConfirm, onClos
   const [receipt, setReceipt] = useState(initialReceipt ?? draft?.source.receipt_no ?? "");
   const [source, setSource] = useState<ExchangeSource | null>(draft?.source ?? null);
   const [picks, setPicks] = useState<ReturnPicks>(draft?.picks ?? {});
+  const [itemFilter, setItemFilter] = useState("");
   const receiptRef = useRef<HTMLInputElement>(null);
+  const itemFilterRef = useRef<HTMLInputElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
 
   // Suggestions for bills containing what is typed
@@ -56,7 +60,9 @@ export function ExchangeDialog({ draft, initialReceipt = null, onConfirm, onClos
         playCue("tick");
         setSource(s);
         setPicks({});
+        setItemFilter("");
         setSuggesting(false);
+        window.setTimeout(() => itemFilterRef.current?.focus(), 0);
       },
       onError: () => playCue("error"),
     });
@@ -142,6 +148,46 @@ export function ExchangeDialog({ draft, initialReceipt = null, onConfirm, onClos
       return { ...p, [itemId]: next };
     });
 
+  useScanHandler(
+    (code) => {
+      const trimmed = code.trim();
+      if (!trimmed) return;
+      if (isBillNumber(trimmed)) {
+        const upper = trimmed.toUpperCase();
+        setReceipt(upper);
+        search(upper);
+        return;
+      }
+      if (!source) return;
+      const needle = trimmed.toLowerCase();
+      const matches = source.lines.filter(
+        (l) => l.barcode?.toLowerCase() === needle || l.sku?.toLowerCase() === needle,
+      );
+      const pickable = matches.find((l) => l.eligible && (picks[l.item_id] ?? 0) < l.returnable_qty);
+      if (pickable) {
+        playCue("tick");
+        change(pickable.item_id, 1, pickable.returnable_qty);
+        setItemFilter(trimmed);
+      } else {
+        playCue("error");
+        setItemFilter(trimmed);
+      }
+    },
+    { handlesBills: true },
+  );
+
+  const normalizedFilter = itemFilter.trim().toLowerCase();
+  const filteredLines = source
+    ? normalizedFilter === ""
+      ? source.lines
+      : source.lines.filter(
+          (l) =>
+            l.name.toLowerCase().includes(normalizedFilter) ||
+            (l.barcode?.toLowerCase().includes(normalizedFilter) ?? false) ||
+            (l.sku?.toLowerCase().includes(normalizedFilter) ?? false),
+        )
+    : [];
+
   const credit = source ? totalCredit(source, picks) : 0;
   const units = pickedUnits(picks);
   const error = lookup.error instanceof CommandError ? translateError(i18n.t, lookup.error.error) : null;
@@ -218,6 +264,7 @@ export function ExchangeDialog({ draft, initialReceipt = null, onConfirm, onClos
                     setReceipt("");
                     setSource(null);
                     setPicks({});
+                    setItemFilter("");
                     setSuggesting(false);
                     receiptRef.current?.focus();
                   }}
@@ -342,106 +389,148 @@ export function ExchangeDialog({ draft, initialReceipt = null, onConfirm, onClos
 
             {!anyEligible && <p className="text-base text-muted-foreground">{t("exchange.nothing")}</p>}
 
-            <ul
-              className="flex max-h-72 flex-col gap-2.5 overflow-y-auto pr-1"
-              aria-label={t("exchange.lines")}
-            >
-              {source.lines.map((l) => {
-                const picked = picks[l.item_id] ?? 0;
-                const unitPrice = Math.round(l.line_total / l.qty);
-                return (
-                  <li
-                    key={l.item_id}
-                    className={cn(
-                      "flex flex-col gap-2.5 rounded-xl border p-3.5 transition-all shadow-xs",
-                      picked > 0
-                        ? "border-primary/50 bg-primary/[0.04] ring-1 ring-primary/20"
-                        : "border-border/70 bg-card hover:border-border",
-                      !l.eligible && "opacity-60 bg-muted/20",
-                    )}
+            {source.lines.length > 0 && (
+              <div className="relative flex items-center">
+                <Search
+                  aria-hidden
+                  className="pointer-events-none absolute left-3 size-4 text-muted-foreground"
+                />
+                <Input
+                  ref={itemFilterRef}
+                  aria-label={t("exchange.itemSearchPlaceholder")}
+                  placeholder={t("exchange.itemSearchPlaceholder")}
+                  className="h-10 rounded-xl pl-9 pr-9 text-sm"
+                  value={itemFilter}
+                  onChange={(e) => setItemFilter(e.target.value)}
+                />
+                {itemFilter !== "" && (
+                  <button
+                    type="button"
+                    tabIndex={-1}
+                    className="absolute right-3 text-muted-foreground hover:text-foreground"
+                    onClick={() => {
+                      setItemFilter("");
+                      itemFilterRef.current?.focus();
+                    }}
+                    aria-label={t("exchange.clearItemSearch")}
                   >
-                    {/* Top row: Item Name and Line Price */}
-                    <div className="flex items-start justify-between gap-3 min-w-0">
-                      <div className="min-w-0 flex-1">
-                        <h4 className="text-base font-semibold leading-snug tracking-tight text-foreground truncate">
-                          {l.name}
-                        </h4>
-                        <p className="text-xs text-muted-foreground mt-0.5">
-                          {l.eligible
-                            ? t("exchange.returnable", { left: l.returnable_qty, sold: l.qty })
-                            : l.returned_qty >= l.qty
-                              ? t("exchange.alreadyReturned")
-                              : t("exchange.notReturnable")}
-                        </p>
-                      </div>
-                      <div className="text-right shrink-0">
-                        <span className="font-mono text-base font-bold tabular-nums text-foreground block">
-                          {formatMoney(l.line_total)}
-                        </span>
-                        {l.qty > 1 && (
-                          <span className="text-xs text-muted-foreground font-mono tabular-nums">
-                            {l.qty} × {formatMoney(unitPrice)}
-                          </span>
-                        )}
-                      </div>
-                    </div>
+                    <X className="size-4" />
+                  </button>
+                )}
+              </div>
+            )}
 
-                    {/* Bottom row: Return Stepper and Credit Amount */}
-                    <div className="flex items-center justify-between border-t border-dashed border-border/60 pt-2.5 mt-0.5">
-                      <span className="text-xs font-medium">
-                        {picked > 0 ? (
-                          <span className="text-primary font-semibold">
-                            {t("exchange.returned", { units: picked })}
+            {filteredLines.length === 0 && normalizedFilter !== "" ? (
+              <p className="py-4 text-center text-sm text-muted-foreground">
+                {t("exchange.noMatchingItems", { query: itemFilter.trim() })}
+              </p>
+            ) : (
+              <ul
+                className="flex max-h-72 flex-col gap-2.5 overflow-y-auto pr-1"
+                aria-label={t("exchange.lines")}
+              >
+                {filteredLines.map((l) => {
+                  const picked = picks[l.item_id] ?? 0;
+                  const unitPrice = Math.round(l.line_total / l.qty);
+                  return (
+                    <li
+                      key={l.item_id}
+                      className={cn(
+                        "flex flex-col gap-2.5 rounded-xl border p-3.5 transition-all shadow-xs",
+                        picked > 0
+                          ? "border-primary/50 bg-primary/[0.04] ring-1 ring-primary/20"
+                          : "border-border/70 bg-card hover:border-border",
+                        !l.eligible && "opacity-60 bg-muted/20",
+                      )}
+                    >
+                      {/* Top row: Item Name and Line Price */}
+                      <div className="flex items-start justify-between gap-3 min-w-0">
+                        <div className="min-w-0 flex-1">
+                          <h4 className="text-base font-semibold leading-snug tracking-tight text-foreground truncate">
+                            {l.name}
+                          </h4>
+                          {(l.barcode || l.sku) && (
+                            <p className="font-mono text-xs text-muted-foreground mt-0.5 truncate">
+                              {l.barcode ?? l.sku}
+                            </p>
+                          )}
+                          <p className="text-xs text-muted-foreground mt-0.5">
+                            {l.eligible
+                              ? t("exchange.returnable", { left: l.returnable_qty, sold: l.qty })
+                              : l.returned_qty >= l.qty
+                                ? t("exchange.alreadyReturned")
+                                : t("exchange.notReturnable")}
+                          </p>
+                        </div>
+                        <div className="text-right shrink-0">
+                          <span className="font-mono text-base font-bold tabular-nums text-foreground block">
+                            {formatMoney(l.line_total)}
                           </span>
-                        ) : (
-                          <span className="text-muted-foreground font-mono">
-                            {formatMoney(unitPrice)} / unit
-                          </span>
-                        )}
-                      </span>
-
-                      <div className="flex items-center gap-3">
-                        {picked > 0 && (
-                          <span className="font-mono font-bold text-sm text-primary tabular-nums">
-                            + {formatMoney(lineCredit(l, picked))}
-                          </span>
-                        )}
-                        <div className="flex items-center gap-1.5 rounded-lg border bg-background p-0.5 shadow-xs">
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            className="size-8 rounded-md hover:bg-muted text-muted-foreground hover:text-foreground"
-                            aria-label={t("exchange.fewer", { name: l.name })}
-                            disabled={!l.eligible || picked === 0}
-                            onClick={() => change(l.item_id, -1, l.returnable_qty)}
-                          >
-                            <Minus aria-hidden className="size-3.5" />
-                          </Button>
-                          <span
-                            className="w-7 text-center font-mono text-sm font-bold tabular-nums"
-                            aria-live="polite"
-                          >
-                            {picked}
-                          </span>
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            className="size-8 rounded-md hover:bg-muted text-muted-foreground hover:text-foreground"
-                            aria-label={t("exchange.more", { name: l.name })}
-                            disabled={!l.eligible || picked >= l.returnable_qty}
-                            onClick={() => change(l.item_id, 1, l.returnable_qty)}
-                          >
-                            <Plus aria-hidden className="size-3.5" />
-                          </Button>
+                          {l.qty > 1 && (
+                            <span className="text-xs text-muted-foreground font-mono tabular-nums">
+                              {l.qty} × {formatMoney(unitPrice)}
+                            </span>
+                          )}
                         </div>
                       </div>
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
+
+                      {/* Bottom row: Return Stepper and Credit Amount */}
+                      <div className="flex items-center justify-between border-t border-dashed border-border/60 pt-2.5 mt-0.5">
+                        <span className="text-xs font-medium">
+                          {picked > 0 ? (
+                            <span className="text-primary font-semibold">
+                              {t("exchange.returned", { units: picked })}
+                            </span>
+                          ) : (
+                            <span className="text-muted-foreground font-mono">
+                              {formatMoney(unitPrice)} / unit
+                            </span>
+                          )}
+                        </span>
+
+                        <div className="flex items-center gap-3">
+                          {picked > 0 && (
+                            <span className="font-mono font-bold text-sm text-primary tabular-nums">
+                              + {formatMoney(lineCredit(l, picked))}
+                            </span>
+                          )}
+                          <div className="flex items-center gap-1.5 rounded-lg border bg-background p-0.5 shadow-xs">
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              className="size-8 rounded-md hover:bg-muted text-muted-foreground hover:text-foreground"
+                              aria-label={t("exchange.fewer", { name: l.name })}
+                              disabled={!l.eligible || picked === 0}
+                              onClick={() => change(l.item_id, -1, l.returnable_qty)}
+                            >
+                              <Minus aria-hidden className="size-3.5" />
+                            </Button>
+                            <span
+                              className="w-7 text-center font-mono text-sm font-bold tabular-nums"
+                              aria-live="polite"
+                            >
+                              {picked}
+                            </span>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              className="size-8 rounded-md hover:bg-muted text-muted-foreground hover:text-foreground"
+                              aria-label={t("exchange.more", { name: l.name })}
+                              disabled={!l.eligible || picked >= l.returnable_qty}
+                              onClick={() => change(l.item_id, 1, l.returnable_qty)}
+                            >
+                              <Plus aria-hidden className="size-3.5" />
+                            </Button>
+                          </div>
+                        </div>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
 
             <div className="flex items-center justify-between rounded-xl border bg-primary/5 border-primary/20 px-4 py-3 shadow-xs">
               <div className="flex flex-col gap-0.5">

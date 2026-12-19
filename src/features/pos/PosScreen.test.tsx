@@ -485,6 +485,40 @@ describe("PosScreen", () => {
     expect(cartStore.getState().token).not.toBe(token);
   });
 
+  it("navigates payment methods with Left/Right arrows and textboxes with Up/Down arrows selecting all text", async () => {
+    await renderTill();
+    act(() => cartStore.getState().addProduct(BUCKET));
+    await screen.findByText("Blue Bucket");
+    key("F9");
+    const dialog = await screen.findByRole("dialog");
+    const amountInput = within(dialog).getByLabelText(/Cash received/i) as HTMLInputElement;
+    expect(amountInput).toHaveFocus();
+
+    // Right arrow switches Cash -> Card and selects the pre-filled amount
+    fireEvent.keyDown(amountInput, { key: "ArrowRight" });
+    await waitFor(() =>
+      expect(within(dialog).getByRole("radio", { name: "Card" })).toHaveAttribute("aria-checked", "true"),
+    );
+    const refInput = within(dialog).getByLabelText(/Reference/i) as HTMLInputElement;
+
+    // Down arrow moves Amount -> Reference -> Salesperson (selecting salesperson text)
+    fireEvent.keyDown(amountInput, { key: "ArrowDown" });
+    expect(refInput).toHaveFocus();
+    fireEvent.keyDown(refInput, { key: "ArrowDown" });
+    const salesInput = within(dialog).getByLabelText("Salesperson no.") as HTMLInputElement;
+    expect(salesInput).toHaveFocus();
+    expect(salesInput.selectionStart).toBe(0);
+    expect(salesInput.selectionEnd).toBe(salesInput.value.length);
+
+    // Up arrow moves back to Reference, and Left arrow on radio switches Card -> Cash
+    fireEvent.keyDown(salesInput, { key: "ArrowUp" });
+    expect(refInput).toHaveFocus();
+    const cardRadio = within(dialog).getByRole("radio", { name: "Card" });
+    cardRadio.focus();
+    fireEvent.keyDown(cardRadio, { key: "ArrowLeft" });
+    expect(within(dialog).getByRole("radio", { name: "Cash" })).toHaveAttribute("aria-checked", "true");
+  });
+
   it("shows receipt preview dialog on checkout when previewBeforePrint is enabled", async () => {
     vi.mocked(commands.printerProfile).mockImplementation(() =>
       ok({
@@ -772,13 +806,18 @@ describe("PosScreen", () => {
       expect(cartStore.getState().exchange).toBeNull();
     });
 
-    it("blocks payment while the replacement is worth less than the returned goods", async () => {
+    it("allows completing an exchange when the replacement is worth less and shows the refund due", async () => {
+      vi.mocked(commands.checkoutOrder).mockImplementation(() => ok({ ...DONE, grand_total: 12_000 }));
       await startExchange();
       act(() => cartStore.getState().addProduct(LIME));
-      expect(await screen.findByText(/must be worth at least Rs 450\.00/)).toBeInTheDocument();
-      expect(screen.getByRole("button", { name: /PAY/ })).toBeDisabled();
+      expect(await screen.findByTestId("exchange-refund")).toHaveTextContent("Rs 330.00");
+      expect(screen.getByRole("button", { name: /PAY/ })).toBeEnabled();
       key("F9");
-      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      const dialog = await screen.findByRole("dialog");
+      expect(within(dialog).getByText("Rs 330.00")).toBeInTheDocument();
+      fireEvent.click(within(dialog).getByRole("button", { name: "Pay Now" }));
+      await waitFor(() => expect(commands.checkoutOrder).toHaveBeenCalledTimes(1));
+      expect(vi.mocked(commands.checkoutOrder).mock.calls[0]?.[0].payments).toEqual([]);
     });
 
     it("an even swap sends no payment rows", async () => {
@@ -901,6 +940,58 @@ describe("PosScreen", () => {
       expect(await screen.findByText("Finish or cancel the exchange first.")).toBeInTheDocument();
       expect(commands.cartHold).not.toHaveBeenCalled();
       expect(cartStore.getState().lines).toHaveLength(1);
+    });
+
+    it("filters items inside the loaded bill by name/barcode and selects an item when scanned", async () => {
+      vi.mocked(commands.exchangeLookup).mockImplementation(() =>
+        ok({
+          ...SOURCE,
+          lines: [
+            {
+              item_id: "i1",
+              name: "Blue Bucket",
+              barcode: "4791234567890",
+              sku: "BKT-01",
+              qty: 2,
+              line_total: 90_000,
+              returned_qty: 0,
+              returnable_qty: 2,
+              eligible: true,
+            },
+            {
+              item_id: "i2",
+              name: "Red Mug",
+              barcode: "4790000000002",
+              sku: "MUG-02",
+              qty: 1,
+              line_total: 25_000,
+              returned_qty: 0,
+              returnable_qty: 1,
+              eligible: true,
+            },
+          ],
+        }),
+      );
+      await renderTill();
+      key("F12");
+      const dialog = await screen.findByRole("dialog");
+      fireEvent.change(within(dialog).getByLabelText("Receipt number of the sale"), {
+        target: { value: "T01-261105007" },
+      });
+      fireEvent.keyDown(within(dialog).getByLabelText("Receipt number of the sale"), { key: "Enter" });
+      await within(dialog).findByText("Red Mug");
+
+      const filter = within(dialog).getByLabelText(/Filter or scan item/i);
+      fireEvent.change(filter, { target: { value: "mug" } });
+      expect(within(dialog).getByText("Red Mug")).toBeInTheDocument();
+      expect(within(dialog).queryByText("Blue Bucket")).not.toBeInTheDocument();
+
+      fireEvent.click(within(dialog).getByRole("button", { name: "Clear item filter" }));
+      expect(within(dialog).getByText("Blue Bucket")).toBeInTheDocument();
+
+      // Scanning an item's barcode inside the Exchange dialog picks 1 unit for return
+      await scan("4791234567890");
+      expect(await within(dialog).findByText("1 item(s) returned")).toBeInTheDocument();
     });
   });
 

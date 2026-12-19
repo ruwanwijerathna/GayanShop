@@ -158,7 +158,7 @@ export const commands = {
 	 *  Exchange step 1 (`EXCHANGE_PROCESS`): find the sale by its receipt number and report what can still come
 	 *  back, and whether the 7-day window has passed (a late exchange needs a supervisor or owner PIN at checkout).
 	 */
-	exchangeLookup: (receiptNo: string) => typedError<ExchangeSource, AppError>(__TAURI_INVOKE("exchange_lookup", { receiptNo })),
+	exchangeLookup: (receiptNo: string) => typedError<ExchangeSource_Serialize, AppError>(__TAURI_INVOKE("exchange_lookup", { receiptNo })),
 	/**  Bills whose number contains what the cashier has typed so far, offered while they type in the exchange dialog. */
 	exchangeSuggest: (typed: string) => typedError<BillSuggestion[], AppError>(__TAURI_INVOKE("exchange_suggest", { typed })),
 	customerLookup: (input: CustomerLookupInput) => typedError<CustomerLookup_Serialize, AppError>(__TAURI_INVOKE("customer_lookup", { input })),
@@ -1314,9 +1314,27 @@ export type ExchangeInput = {
 	returns: ExchangeReturn[],
 };
 
-export type ExchangeLine = {
+export type ExchangeLine = ExchangeLine_Serialize | ExchangeLine_Deserialize;
+
+export type ExchangeLine_Deserialize = {
 	item_id: string,
 	name: string,
+	barcode?: string | null,
+	sku?: string | null,
+	qty: number,
+	/**  What the customer paid for the whole line (after discounts). */
+	line_total: number,
+	returned_qty: number,
+	returnable_qty: number,
+	/**  False for quick-sale and untracked lines (nothing to put back on the shelf) and fully returned lines. */
+	eligible: boolean,
+};
+
+export type ExchangeLine_Serialize = {
+	item_id: string,
+	name: string,
+	barcode?: string | null,
+	sku?: string | null,
 	qty: number,
 	/**  What the customer paid for the whole line (after discounts). */
 	line_total: number,
@@ -1332,7 +1350,9 @@ export type ExchangeReturn = {
 	qty: number,
 };
 
-export type ExchangeSource = {
+export type ExchangeSource = ExchangeSource_Serialize | ExchangeSource_Deserialize;
+
+export type ExchangeSource_Deserialize = {
 	order_id: string,
 	receipt_no: string,
 	business_date: string,
@@ -1340,7 +1360,18 @@ export type ExchangeSource = {
 	window_days: number,
 	/**  Past the window: completing the exchange needs a supervisor / owner PIN (`EXCHANGE_LATE`). */
 	late: boolean,
-	lines: ExchangeLine[],
+	lines: ExchangeLine_Deserialize[],
+};
+
+export type ExchangeSource_Serialize = {
+	order_id: string,
+	receipt_no: string,
+	business_date: string,
+	days_since: number,
+	window_days: number,
+	/**  Past the window: completing the exchange needs a supervisor / owner PIN (`EXCHANGE_LATE`). */
+	late: boolean,
+	lines: ExchangeLine_Serialize[],
 };
 
 export type ExpenseCategory = {

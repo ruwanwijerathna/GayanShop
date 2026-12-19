@@ -16,8 +16,8 @@ async fn pragmas_and_schema_version() {
     assert_eq!(scalar_i64(p, "PRAGMA foreign_keys").await, 1);
     assert_eq!(
         t.db.schema_version().await.unwrap(),
-        7,
-        "0001_init + 0002_report_indexes + 0003_shared_barcodes + 0004_salesperson + 0005_exchanges          + 0006_non_unique_sku + 0007_category_indexes"
+        8,
+        "0001_init + 0002_report_indexes + 0003_shared_barcodes + 0004_salesperson + 0005_exchanges          + 0006_non_unique_sku + 0007_category_indexes + 0008_exchange_refund"
     );
     assert_eq!(scalar_i64(p, "SELECT applying FROM sync_ctx WHERE id = 1").await, 0);
 }

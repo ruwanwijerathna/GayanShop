@@ -24,6 +24,7 @@ export const RECEIPT_LABELS = {
   EXCHANGE_CREDIT: "මාරුකළ මුදල (ණය හිමිකම)",
   GROSS_TOTAL: "මුළු මුදල",
   AMOUNT_DUE: "ගෙවිය යුතු ශේෂය",
+  REFUND_DUE: "ආපසු දුන් මුදල",
 
   // Z-Report
   Z_REPORT_TITLE: "දින අවසාන වාර්තාව (Z-REPORT)",

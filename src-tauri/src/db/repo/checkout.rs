@@ -481,15 +481,15 @@ pub async fn checkout(
         .iter()
         .map(|p| PaymentInput { method: p.method, amount: p.amount, tendered: p.tendered })
         .collect();
-    // An exchange credits the returned goods against the replacement; the customer pays only the difference,
-    // and never receives money (the replacement must be worth at least what came back).
+    // An exchange credits the returned goods against the replacement; the customer pays the difference
+    // or receives a cash refund when the returned goods are worth more than the replacement.
     let exchange_plan = match &input.exchange {
         Some(e) => Some(exchange::plan(conn, ctx, e).await?),
         None => None,
     };
     let credit = exchange_plan.as_ref().map_or(0, |p| p.credit);
-    let amount_due = exchange_rules::amount_due(priced.grand_total, credit)
-        .map_err(|e| AppError::validation("EXCHANGE_REPLACEMENT_TOO_LOW", e.to_string()))?;
+    let amount_due = exchange_rules::amount_due(priced.grand_total, credit);
+    let refund_due = exchange_rules::refund_due(priced.grand_total, credit);
     let change_due = validate_payments(amount_due, &payments).map_err(payment_err)?;
     let references: Vec<Option<String>> =
         input.payments.iter().map(|p| opt_text(p.reference.as_deref(), 60)).collect::<AppResult<_>>()?;
@@ -767,9 +767,30 @@ pub async fn checkout(
             AuditAction::EXCHANGE,
             &order_id,
             json!({ "receipt_no": receipt, "returned": returned, "credit": plan.credit, "replacement_total": priced.grand_total,
-                    "paid": amount_due, "late": plan.late, "window_days": plan.window_days }),
+                    "paid": amount_due, "refunded": refund_due, "late": plan.late, "window_days": plan.window_days }),
         )
         .await?;
+        if refund_due > 0 {
+            let mov_id = new_id();
+            sqlx::query(
+                "INSERT INTO cash_movements (id, store_id, device_id, cash_session_id, type, amount, reason,
+                                             staff_id, approved_by, business_date, created_at)
+                 VALUES (?1, ?2, ?3, ?4, 'pay_out', ?5, ?6, ?7, ?8, ?9, ?10)",
+            )
+            .bind(&mov_id)
+            .bind(&ctx.store_id)
+            .bind(&ctx.device_id)
+            .bind(&session_id)
+            .bind(refund_due)
+            .bind(format!("Exchange refund: {receipt}"))
+            .bind(&seller.staff_id)
+            .bind(exchange_authority)
+            .bind(&ctx.business_date)
+            .bind(&ctx.now)
+            .execute(&mut *conn)
+            .await?;
+            outbox::enqueue_upsert(conn, "cash_movements", &mov_id, &ctx.now).await?;
+        }
     }
     cp.reached("audit")?;
 
@@ -779,7 +800,7 @@ pub async fn checkout(
 
     // 9. Receipt (and the drawer for cash) — printed by the worker after commit, never before.
     print_jobs::enqueue(conn, ctx, PrintKind::Receipt, Some(&order_id), &json!({ "order_id": order_id })).await?;
-    if input.payments.iter().any(|p| p.method == PaymentMethod::Cash) {
+    if refund_due > 0 || input.payments.iter().any(|p| p.method == PaymentMethod::Cash) {
         print_jobs::enqueue(conn, ctx, PrintKind::DrawerKick, Some(&order_id), &json!({ "reason": "sale" })).await?;
     }
     cp.reached("print_jobs")?;

@@ -92,6 +92,8 @@ pub struct ExchangePlan {
 struct SourceRow {
     id: String,
     name: String,
+    barcode: Option<String>,
+    sku: Option<String>,
     product_id: Option<String>,
     is_custom: bool,
     qty: i64,
@@ -106,7 +108,8 @@ struct SourceRow {
     returned: i64,
 }
 
-const SOURCE_SQL: &str = "SELECT oi.id, oi.name, oi.product_id, oi.is_custom, oi.qty, oi.line_gross,
+const SOURCE_SQL: &str = "SELECT oi.id, oi.name, COALESCE(NULLIF(oi.barcode, ''), p.barcode) AS barcode, p.sku AS sku,
+        oi.product_id, oi.is_custom, oi.qty, oi.line_gross,
         oi.line_total, oi.line_net, oi.tax_amount, o.status, o.business_date, o.receipt_no,
         COALESCE(p.track_stock, 0) AS tracked,
         COALESCE((SELECT SUM(r.qty) FROM order_returns r WHERE r.source_item_id = oi.id), 0) AS returned
@@ -299,6 +302,10 @@ pub async fn write(
 pub struct ExchangeLine {
     pub item_id: String,
     pub name: String,
+    #[specta(optional)]
+    pub barcode: Option<String>,
+    #[specta(optional)]
+    pub sku: Option<String>,
     #[specta(type = specta_typescript::Number)]
     pub qty: i64,
     /// What the customer paid for the whole line (after discounts).
@@ -404,6 +411,8 @@ pub async fn lookup(pool: &SqlitePool, store_id: &str, receipt_no: &str, today: 
                 eligible: r.tracked && !r.is_custom && returnable > 0,
                 item_id: r.id,
                 name: r.name,
+                barcode: r.barcode,
+                sku: r.sku,
                 qty: r.qty,
                 line_total: r.line_total,
                 returned_qty: r.returned,

@@ -237,12 +237,16 @@
     "returned": "{{units}} item(s) returned",
     "creditLine": "Exchange credit",
     "toPay": "TO PAY",
+    "refundCustomer": "REFUND TO CUSTOMER",
     "change": "Change items",
     "cancel": "Cancel exchange",
     "tooLow": "The replacement must be worth at least {{credit}}. Add more items.",
     "needReplacement": "Scan the replacement items.",
     "finishFirst": "Finish or cancel the exchange first.",
     "done": "Exchange complete ✓",
-    "clearReceipt": "Clear receipt"
+    "clearReceipt": "Clear receipt",
+    "itemSearchPlaceholder": "Filter or scan item by name, barcode, or SKU…",
+    "clearItemSearch": "Clear item filter",
+    "noMatchingItems": "No items on this bill match “{{query}}”."
   }
 }

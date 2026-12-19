@@ -37,7 +37,9 @@ export function ReturnExchangeTemplate({
     return acc + (p.tendered && p.tendered > p.amount ? p.tendered : p.amount);
   }, 0);
 
-  const netDue = Math.max(0, (receipt.grand_total ?? 0) - (receipt.exchange_credit ?? 0));
+  const netDiff = (receipt.grand_total ?? 0) - (receipt.exchange_credit ?? 0);
+  const isRefund = netDiff < 0;
+  const netDue = Math.abs(netDiff);
   const distinctItemCount = lines.length;
 
   const isPolicyVisible = showExchangePolicy && receipt.exchange_policy !== false;
@@ -154,7 +156,7 @@ export function ReturnExchangeTemplate({
           </div>
         )}
         <div className="my-0.5 flex justify-between border-y border-black py-1 text-sm font-bold">
-          <span>{RECEIPT_LABELS.AMOUNT_DUE} :</span>
+          <span>{isRefund ? RECEIPT_LABELS.REFUND_DUE : RECEIPT_LABELS.AMOUNT_DUE} :</span>
           <span className="font-mono">{formatMoney(netDue)}</span>
         </div>
         <div className="flex justify-between">
